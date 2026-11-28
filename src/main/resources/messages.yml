@@ -19,6 +19,8 @@ duel-win-broadcast: "&8&l« &e&lSH &8&l» &e{winner} &7a gagné son duel contre 
 duel-world-change: "&8&l« &c&lSH &8&l» &cChangement de monde détecté&7, duel annulé"
 duel-already-sent: "&8&l« &c&lSH &8&l» &cVous avez déjà une demande de duel en cours. Veuillez attendre qu'elle expire ou soit acceptée avant d'en envoyer une autre."
 duel-actionbar-message: "&eDuel &f&l» &7{time} secondes"
+# Commande hors de allowed-commands (config.yml) tapée pendant un duel
+command-not-allowed-in-duel: "&8&l« &c&lSH &8&l» &7Pendant un duel, seules les commandes de &cmessagerie &7marchent. Il finit à la mort de l'un de vous ou à la fin du temps."
 countdown:
   3: "&8&l»   &a3   &8&l«"
   2: "&8&l»  &e2  &8&l«"
