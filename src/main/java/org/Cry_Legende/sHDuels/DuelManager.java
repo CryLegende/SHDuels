@@ -20,7 +20,6 @@ import net.md_5.bungee.api.chat.TextComponent;
 
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -162,19 +161,14 @@ public class DuelManager implements Listener {
         if (p2 != null && p2.isOnline() && pos2 != null) p2.teleport(pos2);
     }
 
-    /** Son lu en config : ancien nom (ENTITY_PLAYER_LEVELUP) ou clé (minecraft:entity.player.levelup). */
-    static Sound sound(String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        String s = raw.trim();
-        if (s.indexOf(':') >= 0 || s.indexOf('.') >= 0) {
-            NamespacedKey key = NamespacedKey.fromString(s.toLowerCase(Locale.ROOT));
-            return key == null ? null : Registry.SOUND_EVENT.get(key);
+    /** Son de config « NOM [volume] [hauteur] » (valeurs de la charte quand elles manquent) ; null = muet. */
+    private Son son(String cle, String defaut, float volume, float hauteur) {
+        String texte = plugin.getConfig().getString(cle, defaut);
+        Son son = Son.lire(texte, volume, hauteur);
+        if (son == null && !Son.muet(texte)) {
+            plugin.getLogger().warning("Son invalide dans la config (" + cle + ") : " + texte);
         }
-        try {
-            return (Sound) Sound.class.getField(s.toUpperCase(Locale.ROOT)).get(null);
-        } catch (ReflectiveOperationException | ClassCastException e) {
-            return null;
-        }
+        return son;
     }
 
     private void startActionbarTask() {
@@ -277,14 +271,10 @@ public class DuelManager implements Listener {
                     setMovementAndJump(player1, 0.2f, true);
                     setMovementAndJump(player2, 0.2f, true);
 
-                    Sound startSound = sound(plugin.getConfig().getString("start-sound", "BLOCK_NOTE_BLOCK_PLING"));
+                    Son startSound = son("start-sound", "BLOCK_NOTE_BLOCK_PLING 0.6 2", 0.6f, 2.0f);
                     if (startSound != null) {
-                        if (player1.isOnline())
-                            player1.playSound(player1.getLocation(), startSound, SoundCategory.MASTER, 1.0f, 1.0f);
-                        if (player2.isOnline())
-                            player2.playSound(player2.getLocation(), startSound, SoundCategory.MASTER, 1.0f, 1.0f);
-                    } else {
-                        plugin.getLogger().warning("Son de démarrage du duel invalide dans la config: " + plugin.getConfig().getString("start-sound"));
+                        if (player1.isOnline()) startSound.jouer(player1);
+                        if (player2.isOnline()) startSound.jouer(player2);
                     }
 
                     startActionbarTask();
@@ -310,14 +300,10 @@ public class DuelManager implements Listener {
                     if (player1.isOnline()) player1.sendTitle("", countdownMessage, 5, 10, 5);
                     if (player2.isOnline()) player2.sendTitle("", countdownMessage, 5, 10, 5);
 
-                    Sound countdownSound = sound(plugin.getConfig().getString("countdown-sound", "BLOCK_NOTE_BLOCK_PLING"));
+                    Son countdownSound = son("countdown-sound", "BLOCK_NOTE_BLOCK_HAT 0.5 1", 0.5f, 1.0f);
                     if (countdownSound != null) {
-                        if (player1.isOnline())
-                            player1.playSound(player1.getLocation(), countdownSound, SoundCategory.MASTER, 0.8f, 1.0f + (0.2f * (3 - countdown)));
-                        if (player2.isOnline())
-                            player2.playSound(player2.getLocation(), countdownSound, SoundCategory.MASTER, 0.8f, 1.0f + (0.2f * (3 - countdown)));
-                    } else {
-                        plugin.getLogger().warning("Son de countdown du duel invalide dans la config: " + plugin.getConfig().getString("countdown-sound"));
+                        if (player1.isOnline()) countdownSound.jouer(player1);
+                        if (player2.isOnline()) countdownSound.jouer(player2);
                     }
                 }
                 countdown--;
@@ -442,11 +428,9 @@ public class DuelManager implements Listener {
             setInvincibility(loser, true);
             setMovementAndJump(loser, 0f, false);
 
-            Sound loseSound = sound(plugin.getConfig().getString("lose-sound", "ENTITY_ZOMBIE_BREAK_WOODEN_DOOR"));
+            Son loseSound = son("lose-sound", "BLOCK_NOTE_BLOCK_BASS 0.35 0.6", 0.35f, 0.6f);
             if (loseSound != null) {
-                loser.playSound(loser.getLocation(), loseSound, SoundCategory.MASTER, 1.0f, 0.8f);
-            } else {
-                plugin.getLogger().warning("Son de défaite invalide dans la config: " + plugin.getConfig().getString("lose-sound"));
+                loseSound.jouer(loser);
             }
             // la cécité ne dépend pas du son : un son mal écrit ne doit pas la supprimer
             loser.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 80, 0, false, false, false));

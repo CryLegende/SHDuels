@@ -52,9 +52,13 @@ arena:
     z: 0.5
     pitch: 0.0
     yaw: -90.0
-countdown-sound: BLOCK_NOTE_BLOCK_PLING
-start-sound: BLOCK_NOTE_BLOCK_PLING
-lose-sound: ENTITY_ZOMBIE_BREAK_WOODEN_DOOR
+# Sons des deux duellistes : « NOM [volume] [hauteur] » (nom de l'enum Sound ou clé minecraft:...), vide ou none = muet.
+# Chaque seconde du compte à rebours 3-2-1
+countdown-sound: "BLOCK_NOTE_BLOCK_HAT 0.5 1"
+# Départ du duel
+start-sound: "BLOCK_NOTE_BLOCK_PLING 0.6 2"
+# Duel perdu, entendu seulement par celui qui perd
+lose-sound: "BLOCK_NOTE_BLOCK_BASS 0.35 0.6"
 
 # Mode réseau, actif seulement si SHNetwork est installé. Les duels se jouent dans le monde de arena.pos1 et
 # arena.pos2 : sur un serveur qui ne fait que copier ce monde (liste mondes-distants de SHNetwork), /duel répond
