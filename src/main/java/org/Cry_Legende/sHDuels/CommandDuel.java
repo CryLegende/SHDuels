@@ -105,6 +105,11 @@ public class CommandDuel implements CommandExecutor {
         String jsonString = plugin.getMessages().getString("duel-received").replace("{player}", player.getName());
         BaseComponent[] components = parseJsonMessage(jsonString);
         targetPlayer.spigot().sendMessage(components);
+        // Appel : seul le joueur invité l'entend
+        Son inviteSound = duelManager.son("invite-sound", "BLOCK_NOTE_BLOCK_PLING 0.6 1.5", 0.6f, 1.5f);
+        if (inviteSound != null) {
+            inviteSound.jouer(targetPlayer);
+        }
 
         // Expiration de l'invitation de duel après un délai défini
         new BukkitRunnable() {

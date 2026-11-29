@@ -162,7 +162,7 @@ public class DuelManager implements Listener {
     }
 
     /** Son de config « NOM [volume] [hauteur] » (valeurs de la charte quand elles manquent) ; null = muet. */
-    private Son son(String cle, String defaut, float volume, float hauteur) {
+    Son son(String cle, String defaut, float volume, float hauteur) {
         String texte = plugin.getConfig().getString(cle, defaut);
         Son son = Son.lire(texte, volume, hauteur);
         if (son == null && !Son.muet(texte)) {
