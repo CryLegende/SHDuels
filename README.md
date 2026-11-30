@@ -18,6 +18,10 @@ Duels 1v1 sur invitation (/duel) dans une arène dédiée, avec commandes bloqu�
 
 Utilisé sur : **Opale**.
 
+## Dépendances
+
+- Optionnelles : `SHNetwork` (mode réseau)
+
 ## Commandes
 
 | Commande | Alias | Description | Permission |
