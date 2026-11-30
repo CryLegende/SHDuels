@@ -33,7 +33,7 @@ Utilisé sur : **Opale**.
 | `/shduels reload` | — | Relit `config.yml` et `messages.yml`. En cas d'erreur YAML, l'ancienne configuration reste en place et le fichier fautif est indiqué. `reseau.actif` demande un redémarrage. | `shduels.admin.reload` |
 | `/shduels status` | — | Affiche l'état du duel, les duellistes et les positions de l'arène. | `shduels.admin.status` |
 
-L'ancienne forme `/duel admin <pos1|pos2|end|reload|status>` reste acceptée.
+La forme `/duel admin <pos1|pos2|end|reload|status>` est aussi acceptée.
 
 ## Permissions
 
