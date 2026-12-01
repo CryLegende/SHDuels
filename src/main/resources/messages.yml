@@ -16,6 +16,15 @@ no-permission: '&8&l« &c&lSH &8&l» &cVous n''avez pas la permission!'
 player-not-found: '&8&l« &c&lSH &8&l» &cJoueur non trouvé!'
 duel-self: '&8&l« &c&lSH &8&l» &cVous ne pouvez pas vous défier vous-même!'
 duel-win-broadcast: "&8&l« &e&lSH &8&l» &e{winner} &7a gagné son duel contre &e{loser} &7!"
+# Victoire par forfait, annoncée à tout le serveur. {winner}, {loser} (forfeit-absent-loser quand le perdant est parti)
+duel-win-forfeit-broadcast: "&8&l« &e&lSH &8&l» &e{winner} &7a gagné son duel par forfait!"
+forfeit-absent-loser: "adversaire déconnecté"
+# Duel interrompu par l'arrêt du serveur ou du plugin
+duel-interrupted: "&eLe duel a été interrompu par un redémarrage/arrêt du serveur."
+# Arène mal réglée ou monde non chargé au moment de lancer un duel
+error:
+  arena-pos1-invalid: "&cL'arène de duel (pos1) n'est pas correctement configurée. Contactez un administrateur."
+  arena-pos2-invalid: "&cL'arène de duel (pos2) n'est pas correctement configurée. Contactez un administrateur."
 duel-world-change: "&8&l« &c&lSH &8&l» &cChangement de monde détecté&7, duel annulé"
 duel-already-sent: "&8&l« &c&lSH &8&l» &cVous avez déjà une demande de duel en cours. Veuillez attendre qu'elle expire ou soit acceptée avant d'en envoyer une autre."
 duel-actionbar-message: "&eDuel &f&l» &7{time} secondes"

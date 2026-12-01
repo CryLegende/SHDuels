@@ -21,6 +21,10 @@ import java.util.logging.Level;
 
 public class SHDuels extends JavaPlugin {
 
+    /** Sections de config.yml qui sont des données ou des listes propres au serveur : le jar n'y ajoute rien. */
+    private static final String[] CONTENUS_CONFIG = {"arena"};
+
+    private volatile YamlConfiguration config;
     private volatile FileConfiguration messages;
     private FileConfiguration tempData;
     private File tempDataFile;
@@ -32,7 +36,7 @@ public class SHDuels extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
+        config = loadConfigFile();
         networkActiveAtStart = getConfig().getBoolean("reseau.actif", true);
         enableNetwork();
         reloadMessages(); // Charge et traduit les messages
@@ -88,12 +92,9 @@ public class SHDuels extends JavaPlugin {
      * des données écrites par les commandes : une position qui ne se relit plus (monde non chargé) garde sa valeur en mémoire.
      */
     String reloadAll() {
-        File configFile = new File(getDataFolder(), "config.yml");
-        if (!configFile.exists()) {
-            saveDefaultConfig();
-        }
+        YamlConfiguration newConfig;
         try {
-            new YamlConfiguration().load(configFile);
+            newConfig = FichierConfig.charger(this, "config.yml", CONTENUS_CONFIG);
         } catch (IOException | InvalidConfigurationException e) {
             return "config.yml : " + describe(e);
         }
@@ -105,21 +106,50 @@ public class SHDuels extends JavaPlugin {
         }
         Location pos1 = getConfig().getLocation("arena.pos1");
         Location pos2 = getConfig().getLocation("arena.pos2");
-        reloadConfig();
-        if (pos1 != null && getConfig().getLocation("arena.pos1") == null) {
-            getConfig().set("arena.pos1", pos1);
+        if (pos1 != null && newConfig.getLocation("arena.pos1") == null) {
+            newConfig.set("arena.pos1", pos1);
         }
-        if (pos2 != null && getConfig().getLocation("arena.pos2") == null) {
-            getConfig().set("arena.pos2", pos2);
+        if (pos2 != null && newConfig.getLocation("arena.pos2") == null) {
+            newConfig.set("arena.pos2", pos2);
         }
+        config = newConfig;
         messages = loadedMessages;
         return null;
     }
 
     private static String describe(Exception e) {
-        String text = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        // FichierConfig met le nom du fichier devant l'erreur : l'erreur d'origine est dans la cause
+        Throwable shown = e.getCause() instanceof InvalidConfigurationException cause ? cause : e;
+        String text = shown.getMessage() == null ? shown.getClass().getSimpleName() : shown.getMessage();
         text = text.replaceAll("\\s*\\R\\s*", " ").trim();
         return text.length() > 240 ? text.substring(0, 240) + "..." : text;
+    }
+
+    /** Réglages de config.yml, complétés par les options nouvelles du jar. Écrits par saveConfig() (positions de l'arène). */
+    @Override
+    public FileConfiguration getConfig() {
+        if (config == null) {
+            config = loadConfigFile();
+        }
+        return config;
+    }
+
+    /**
+     * Lit config.yml, complété par les options nouvelles du jar. Illisible : fichier vide, les valeurs du jar
+     * s'appliquent.
+     */
+    private YamlConfiguration loadConfigFile() {
+        try {
+            return FichierConfig.charger(this, "config.yml", CONTENUS_CONFIG);
+        } catch (IOException | InvalidConfigurationException e) {
+            getLogger().log(Level.SEVERE, "config.yml illisible, valeurs du jar utilisées : " + describe(e));
+            YamlConfiguration empty = new YamlConfiguration();
+            InputStream bundled = getResource("config.yml");
+            if (bundled != null) {
+                empty.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(bundled, StandardCharsets.UTF_8)));
+            }
+            return empty;
+        }
     }
 
     /** Pont vers SHNetwork, ou null quand le mode réseau est dormant. */
@@ -164,19 +194,18 @@ public class SHDuels extends JavaPlugin {
      * puis traduit les couleurs une fois pour toutes pour ne pas avoir à le faire à chaque get.
      */
     private FileConfiguration readMessages(boolean strict) throws IOException, InvalidConfigurationException {
-        File messagesFile = new File(getDataFolder(), "messages.yml");
-        if (!messagesFile.exists()) {
-            saveResource("messages.yml", false);
-        }
         YamlConfiguration loaded;
-        if (strict) {
+        try {
+            // Les clés nouvelles du jar sont ajoutées au fichier du serveur, avec leurs commentaires
+            loaded = FichierConfig.charger(this, "messages.yml");
+        } catch (IOException | InvalidConfigurationException e) {
+            if (strict) {
+                throw e;
+            }
+            getLogger().log(Level.SEVERE, "messages.yml illisible, textes du jar utilisés : " + describe(e));
             loaded = new YamlConfiguration();
-            loaded.load(messagesFile);
-        } else {
-            loaded = YamlConfiguration.loadConfiguration(messagesFile);
         }
-        // Un messages.yml d'une version précédente n'a pas les clés ajoutées depuis : elles prennent le texte du jar
-        // (en mémoire seulement, le fichier n'est pas réécrit)
+        // Une clé qui manque encore au fichier (fichier illisible ou non réécrit) prend le texte du jar
         InputStream bundled = getResource("messages.yml");
         if (bundled != null) {
             YamlConfiguration defaults = YamlConfiguration.loadConfiguration(new InputStreamReader(bundled, StandardCharsets.UTF_8));

@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHDuels;
 
 import org.bukkit.*;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -77,14 +78,14 @@ public class DuelManager implements Listener {
 
         if (arenaPos1 == null || arenaPos1.getWorld() == null) {
             plugin.getLogger().severe("Position 1 de l'arène non configurée ou son monde n'est pas chargé. Impossible de démarrer le duel.");
-            String errorMsg = plugin.getMessages().getString("error.arena-pos1-invalid", ChatColor.RED + "L'arène de duel (pos1) n'est pas correctement configurée. Contactez un administrateur.");
+            String errorMsg = plugin.getMessages().getString("error.arena-pos1-invalid");
             if (p1 != null && p1.isOnline()) p1.sendMessage(errorMsg);
             if (p2 != null && p2.isOnline()) p2.sendMessage(errorMsg);
             return;
         }
         if (arenaPos2 == null || arenaPos2.getWorld() == null) {
             plugin.getLogger().severe("Position 2 de l'arène non configurée ou son monde n'est pas chargé. Impossible de démarrer le duel.");
-            String errorMsg = plugin.getMessages().getString("error.arena-pos2-invalid", ChatColor.RED + "L'arène de duel (pos2) n'est pas correctement configurée. Contactez un administrateur.");
+            String errorMsg = plugin.getMessages().getString("error.arena-pos2-invalid");
             if (p1 != null && p1.isOnline()) p1.sendMessage(errorMsg);
             if (p2 != null && p2.isOnline()) p2.sendMessage(errorMsg);
             return;
@@ -109,7 +110,7 @@ public class DuelManager implements Listener {
     private void preparePlayerForDuel(Player player) {
         if (player == null || !player.isOnline()) return;
         player.setFoodLevel(20);
-        player.setHealth(player.getMaxHealth());
+        player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
         player.setFireTicks(0);
         for (PotionEffect effect : player.getActivePotionEffects()) {
             player.removePotionEffect(effect.getType());
@@ -122,7 +123,7 @@ public class DuelManager implements Listener {
         if (player == null || !player.isOnline()) return;
         player.setWalkSpeed(walkSpeed);
         if (!canJump) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, Integer.MAX_VALUE, 128, false, false, false), true);
+            player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, Integer.MAX_VALUE, 128, false, false, false));
         } else {
             player.removePotionEffect(PotionEffectType.JUMP_BOOST);
         }
@@ -433,7 +434,10 @@ public class DuelManager implements Listener {
                 loseSound.jouer(loser);
             }
             // la cécité ne dépend pas du son : un son mal écrit ne doit pas la supprimer
-            loser.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 80, 0, false, false, false));
+            int blindness = plugin.getConfig().getInt("lose-blindness-ticks", 80);
+            if (blindness > 0) {
+                loser.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, blindness, 0, false, false, false));
+            }
         }
 
         if (winner != null && loser != null && winner.isOnline() && loser.isOnline()) {
@@ -454,9 +458,9 @@ public class DuelManager implements Listener {
             plugin.getLogger().info("[Duel] Annonce de victoire locale envoyée à " + sentMessages + " joueur(s) autour de " + winner.getName() + " (rayon: " + broadcastRadius + ").");
 
         } else if (winner != null && winner.isOnline() && (loser == null || !loser.isOnline())) {
-            String forfeitMessage = plugin.getMessages().getString("duel-win-forfeit-broadcast", "&8&l« &e&lSH &8&l» &e{winner} &7a gagné son duel par forfait!")
+            String forfeitMessage = plugin.getMessages().getString("duel-win-forfeit-broadcast")
                 .replace("{winner}", winner.getName())
-                .replace("{loser}", (loser != null ? loser.getName() : "adversaire déconnecté"));
+                .replace("{loser}", (loser != null ? loser.getName() : plugin.getMessages().getString("forfeit-absent-loser")));
             Bukkit.broadcastMessage(forfeitMessage); // Forfait reste global pour l'instant
             plugin.getLogger().info("[Duel] Annonce de victoire par forfait (globale). Message: " + forfeitMessage);
         }
@@ -529,7 +533,7 @@ public class DuelManager implements Listener {
             }
         }
 
-        player.setHealth(player.getMaxHealth());
+        player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
         player.setFoodLevel(20);
         player.setFireTicks(0);
         if (player.hasPotionEffect(PotionEffectType.JUMP_BOOST)) {
@@ -607,13 +611,13 @@ public class DuelManager implements Listener {
             Player p2Ref = player2;
 
             if (p1Ref != null && p1Ref.isOnline()) {
-                p1Ref.sendMessage(ChatColor.YELLOW + "Le duel a été interrompu par un redémarrage/arrêt du serveur.");
+                p1Ref.sendMessage(plugin.getMessages().getString("duel-interrupted"));
                 restorePlayerData(p1Ref);
                 setInvincibility(p1Ref, false);
                 setMovementAndJump(p1Ref, 0.2f, true);
             }
             if (p2Ref != null && p2Ref.isOnline()) {
-                p2Ref.sendMessage(ChatColor.YELLOW + "Le duel a été interrompu par un redémarrage/arrêt du serveur.");
+                p2Ref.sendMessage(plugin.getMessages().getString("duel-interrupted"));
                 restorePlayerData(p2Ref);
                 setInvincibility(p2Ref, false);
                 setMovementAndJump(p2Ref, 0.2f, true);

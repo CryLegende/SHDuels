@@ -26,11 +26,16 @@
 # Les positions arena.pos1 et arena.pos2 sont écrites par /shduels pos1 et pos2 : ne pas les éditer à la main.
 
 duel-invitation-expiry: 30 # secondes
-# Réglages facultatifs, valeur indiquée par défaut si la ligne est absente :
-# duel-duration-seconds: 300           # durée maximale d'un duel, en secondes
-# countdown-duration: 5                # compte à rebours avant le début, en secondes
-# duel-win-broadcast-radius: 50.0      # rayon, en blocs, de l'annonce de la victoire
-# duel-end-teleport-delay-ticks: 60    # délai avant le retour des duellistes à leur position d'avant-duel
+# Durée maximale d'un duel, en secondes.
+duel-duration-seconds: 300
+# Compte à rebours avant le début du duel, en secondes.
+countdown-duration: 5
+# Rayon, en blocs, autour du gagnant dans lequel la victoire est annoncée.
+duel-win-broadcast-radius: 50.0
+# Délai, en ticks (20 ticks = 1 seconde), avant le retour des duellistes à leur position d'avant-duel.
+duel-end-teleport-delay-ticks: 60
+# Durée, en ticks, de la cécité donnée au perdant à la fin du duel ; 0 = aucune.
+lose-blindness-ticks: 80
 allowed-commands:
 - /msg
 - /tell

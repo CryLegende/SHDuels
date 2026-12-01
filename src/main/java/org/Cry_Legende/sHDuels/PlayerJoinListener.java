@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHDuels;
 
+import org.bukkit.attribute.Attribute;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -41,7 +42,7 @@ public class PlayerJoinListener implements Listener {
                         if (player.isOnline()) { // Double-vérifier que le joueur est toujours en ligne
                             player.teleport(originalLocation);
                             // Restaurer d'autres états si nécessaire (vie, faim, effets)
-                            player.setHealth(player.getMaxHealth());
+                            player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
                             player.setFoodLevel(20);
                             player.setFireTicks(0);
                             for (PotionEffect effect : player.getActivePotionEffects()) {
