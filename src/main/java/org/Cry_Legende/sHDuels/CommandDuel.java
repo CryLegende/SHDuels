@@ -8,23 +8,38 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
-import net.md_5.bungee.api.chat.BaseComponent;
-import net.md_5.bungee.chat.ComponentSerializer;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.json.JSONComponentSerializer;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class CommandDuel implements CommandExecutor {
 
     private final SHDuels plugin;
     private final DuelManager duelManager;
-    private final Map<UUID, UUID> duelInvitations; // Clé = Joueur invitant, Valeur = Joueur invité
+    /**
+     * Invitation envoyée : le joueur invité. Classe et non record : deux invitations au même joueur restent deux objets
+     * distincts (comparés par identité), l'expiration de la première ne retire pas la seconde.
+     */
+    private static final class Invitation {
+        private final UUID invited;
+
+        private Invitation(UUID invited) {
+            this.invited = invited;
+        }
+
+        private UUID invited() {
+            return invited;
+        }
+    }
+
+    private final Map<UUID, Invitation> duelInvitations = new ConcurrentHashMap<>(); // Clé = Joueur invitant
 
     public CommandDuel(SHDuels plugin, DuelManager duelManager) {
         this.plugin = plugin;
         this.duelManager = duelManager; // Utilisez l'instance passée
-        this.duelInvitations = new HashMap<>();
     }
 
     @Override
@@ -85,7 +100,8 @@ public class CommandDuel implements CommandExecutor {
         }
 
         // Vérification si la commande est une acceptation de duel
-        if (duelInvitations.containsKey(targetPlayer.getUniqueId()) && duelInvitations.get(targetPlayer.getUniqueId()).equals(player.getUniqueId())) {
+        Invitation received = duelInvitations.get(targetPlayer.getUniqueId());
+        if (received != null && received.invited().equals(player.getUniqueId())) {
             // Début du duel
             duelManager.startDuel(player, targetPlayer);
             duelInvitations.remove(targetPlayer.getUniqueId());
@@ -99,12 +115,12 @@ public class CommandDuel implements CommandExecutor {
         }
 
         // Envoi d'une invitation de duel
-        duelInvitations.put(player.getUniqueId(), targetPlayer.getUniqueId());
+        Invitation sent = new Invitation(targetPlayer.getUniqueId());
+        duelInvitations.put(player.getUniqueId(), sent);
 
         player.sendMessage(plugin.getMessages().getString("duel-sent").replace("{player}", targetPlayer.getName()));
         String jsonString = plugin.getMessages().getString("duel-received").replace("{player}", player.getName());
-        BaseComponent[] components = parseJsonMessage(jsonString);
-        targetPlayer.spigot().sendMessage(components);
+        targetPlayer.sendMessage(parseJsonMessage(jsonString));
         // Appel : seul le joueur invité l'entend
         Son inviteSound = duelManager.son("invite-sound", "BLOCK_NOTE_BLOCK_PLING 0.6 1.5", 0.6f, 1.5f);
         if (inviteSound != null) {
@@ -115,8 +131,8 @@ public class CommandDuel implements CommandExecutor {
         new BukkitRunnable() {
             @Override
             public void run() {
-                if (duelInvitations.containsKey(player.getUniqueId()) && duelInvitations.get(player.getUniqueId()).equals(targetPlayer.getUniqueId())) {
-                    duelInvitations.remove(player.getUniqueId());
+                // remove(clé, valeur) : seule cette invitation expire, pas une plus récente du même joueur
+                if (duelInvitations.remove(player.getUniqueId(), sent)) {
                     player.sendMessage(plugin.getMessages().getString("duel-expired"));
                 }
             }
@@ -124,7 +140,8 @@ public class CommandDuel implements CommandExecutor {
     }
 
 
-    private BaseComponent[] parseJsonMessage(String jsonString) {
-        return ComponentSerializer.parse(jsonString);
+    /** Texte de duel-received : du JSON de texte (avec clic), comme il est écrit dans messages.yml. */
+    private Component parseJsonMessage(String jsonString) {
+        return JSONComponentSerializer.json().deserialize(jsonString);
     }
 }

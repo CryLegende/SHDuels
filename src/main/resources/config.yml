@@ -40,23 +40,8 @@ allowed-commands:
 - /msg
 - /tell
 - /r
-arena:
-  pos1:
-    ==: org.bukkit.Location
-    world: world
-    x: 0.5
-    y: 64.0
-    z: 0.5
-    pitch: 0.0
-    yaw: 90.0
-  pos2:
-    ==: org.bukkit.Location
-    world: world
-    x: 20.5
-    y: 64.0
-    z: 0.5
-    pitch: 0.0
-    yaw: -90.0
+# Positions de départ des duellistes, écrites par /shduels pos1 et /shduels pos2.
+arena: {}
 # Sons des deux duellistes : « NOM [volume] [hauteur] » (nom de l'enum Sound ou clé minecraft:...), vide ou none = muet.
 # Chaque seconde du compte à rebours 3-2-1
 countdown-sound: "BLOCK_NOTE_BLOCK_HAT 0.5 1"

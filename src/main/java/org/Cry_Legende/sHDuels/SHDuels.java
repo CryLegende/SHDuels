@@ -10,13 +10,15 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.ChatColor;
+import org.bukkit.permissions.Permission;
+import org.bukkit.plugin.PluginManager;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import java.util.logging.Level;
 
 public class SHDuels extends JavaPlugin {
@@ -26,6 +28,8 @@ public class SHDuels extends JavaPlugin {
 
     private volatile YamlConfiguration config;
     private volatile FileConfiguration messages;
+    // Positions d'avant-duel : lues et écrites par les commandes, les tâches et les connexions, toujours sous ce verrou
+    private final Object tempVerrou = new Object();
     private FileConfiguration tempData;
     private File tempDataFile;
     private DuelManager duelManager;
@@ -36,6 +40,13 @@ public class SHDuels extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        // Permissions du plugin.yml : un chargement à chaud ne les enregistre pas toujours
+        PluginManager pm = getServer().getPluginManager();
+        for (Permission permission : getPluginMeta().getPermissions()) {
+            if (pm.getPermission(permission.getName()) == null) {
+                pm.addPermission(permission);
+            }
+        }
         config = loadConfigFile();
         networkActiveAtStart = getConfig().getBoolean("reseau.actif", true);
         enableNetwork();
@@ -54,7 +65,7 @@ public class SHDuels extends JavaPlugin {
             adminCommand.setExecutor(admin);
             adminCommand.setTabCompleter(admin);
         }
-        getServer().getPluginManager().registerEvents(new PlayerJoinListener(this, duelManager), this);
+        getServer().getPluginManager().registerEvents(new PlayerJoinListener(this), this);
         // La ligne redondante getServer().getPluginManager().registerEvents(duelManager, this); a été supprimée.
 
         getLogger().info("SHDuels a été activé !");
@@ -217,13 +228,13 @@ public class SHDuels extends JavaPlugin {
         }
         for (String key : loaded.getKeys(false)) { // false pour ne pas aller en profondeur
             if (loaded.isString(key)) {
-                loaded.set(key, ChatColor.translateAlternateColorCodes('&', loaded.getString(key)));
+                loaded.set(key, Couleurs.sections(loaded.getString(key)));
             } else if (loaded.isConfigurationSection(key)) { // Pour les sections comme "countdown"
                 ConfigurationSection section = loaded.getConfigurationSection(key);
                 if (section != null) {
                     for (String subKey : section.getKeys(false)) {
                         if (section.isString(subKey)) {
-                            section.set(subKey, ChatColor.translateAlternateColorCodes('&', section.getString(subKey)));
+                            section.set(subKey, Couleurs.sections(section.getString(subKey)));
                         }
                     }
                 }
@@ -234,35 +245,56 @@ public class SHDuels extends JavaPlugin {
 
     // loadMessages() n'est plus nécessaire si reloadMessages fait le travail.
 
-    public FileConfiguration getTempData() {
+    /** Position d'un joueur avant son duel (null s'il n'en a pas, ou si son monde n'est pas chargé). */
+    public Location savedLocation(UUID id) {
+        synchronized (tempVerrou) {
+            return tempData().getLocation(id + ".originalLocation");
+        }
+    }
+
+    /** Note la position d'avant-duel (en mémoire ; {@link #saveTempData()} l'écrit). */
+    public void rememberLocation(UUID id, Location where) {
+        synchronized (tempVerrou) {
+            tempData().set(id + ".originalLocation", where);
+        }
+    }
+
+    /** Efface la position d'avant-duel d'un joueur et écrit le fichier, s'il y en avait une. */
+    public void forgetLocation(UUID id) {
+        synchronized (tempVerrou) {
+            if (tempData().contains(id.toString())) {
+                tempData().set(id.toString(), null);
+                saveTempData();
+            }
+        }
+    }
+
+    private FileConfiguration tempData() {
         if (tempData == null) {
-            reloadTempData();
+            tempDataFile = new File(getDataFolder(), "temp_data.yml");
+            if (!tempDataFile.exists()) {
+                try {
+                    tempDataFile.createNewFile();
+                } catch (IOException e) {
+                    getLogger().log(Level.SEVERE, "Could not create temp_data.yml", e);
+                }
+            }
+            tempData = YamlConfiguration.loadConfiguration(tempDataFile);
         }
         return tempData;
     }
 
-    public void reloadTempData() {
-        if (tempDataFile == null) {
-            tempDataFile = new File(getDataFolder(), "temp_data.yml");
-        }
-        if (!tempDataFile.exists()) {
-            try {
-                tempDataFile.createNewFile();
-            } catch (IOException e) {
-                getLogger().log(Level.SEVERE, "Could not create temp_data.yml", e);
-            }
-        }
-        tempData = YamlConfiguration.loadConfiguration(tempDataFile);
-    }
-
+    /** Écrit temp_data.yml tout de suite : un duel interrompu par un arrêt brutal doit retrouver ses positions. */
     public void saveTempData() {
-        if (tempData == null || tempDataFile == null) {
-            return;
-        }
-        try {
-            getTempData().save(tempDataFile);
-        } catch (IOException ex) {
-            getLogger().log(Level.SEVERE, "Could not save temp_data.yml to " + tempDataFile, ex);
+        synchronized (tempVerrou) {
+            if (tempData == null) {
+                return;
+            }
+            try {
+                tempData.save(tempDataFile);
+            } catch (IOException ex) {
+                getLogger().log(Level.SEVERE, "Could not save temp_data.yml to " + tempDataFile, ex);
+            }
         }
     }
 }
