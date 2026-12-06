@@ -403,6 +403,15 @@ public class DuelManager implements Listener {
     }
 
     public void endDuel(Player winner, Player loser) {
+        endDuel(winner, loser, null);
+    }
+
+    /**
+     * {@code leaving} : duelliste qui se déconnecte. Pendant PlayerQuitEvent il compte encore comme en ligne : il ne
+     * reçoit ni titre ni effets de fin (invulnérabilité, vitesse nulle, saut bloqué, cécité), sa sauvegarde les
+     * garderait. Les annonces ne changent pas.
+     */
+    private void endDuel(Player winner, Player loser, Player leaving) {
         DuelState previousState;
         synchronized (verrou) {
             // Un duel déjà en fin n'est pas terminé deux fois (deux fins en même temps : mort et temps écoulé, départ...)
@@ -416,7 +425,7 @@ public class DuelManager implements Listener {
 
         cancelTasks();
 
-        if (winner != null && winner.isOnline()) {
+        if (winner != null && winner != leaving && winner.isOnline()) {
             titre(winner, plugin.getMessages().getString("you-won"), 10, 40, 10);
             setInvincibility(winner, true);
             setMovementAndJump(winner, 0f, false);
@@ -437,7 +446,7 @@ public class DuelManager implements Listener {
             }
         }
 
-        if (loser != null && loser.isOnline()) {
+        if (loser != null && loser != leaving && loser.isOnline()) {
             titre(loser, plugin.getMessages().getString("you-lost"), 10, 40, 10);
             setInvincibility(loser, true);
             setMovementAndJump(loser, 0f, false);
@@ -627,9 +636,9 @@ public class DuelManager implements Listener {
             Player actualLoser = disconnectedPlayer;
 
             if (winner != null) {
-                endDuel(winner, actualLoser);
+                endDuel(winner, actualLoser, disconnectedPlayer);
             } else { // Si l'autre joueur aussi s'est déconnecté (très rare) ou si le duel est dans un état où on ne peut pas déterminer de gagnant.
-                endDuel(null, null);
+                endDuel(null, null, disconnectedPlayer);
             }
 
             if (disconnectedPlayer.equals(player1)) {
