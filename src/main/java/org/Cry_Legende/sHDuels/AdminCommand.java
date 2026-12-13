@@ -97,9 +97,6 @@ final class AdminCommand implements CommandExecutor, TabCompleter {
         String error = plugin.reloadAll();
         if (error == null) {
             sender.sendMessage(text("reload-ok"));
-            if (plugin.networkSettingChanged()) {
-                sender.sendMessage(text("reload-reseau"));
-            }
         } else {
             String[] parts = error.split(" : ", 2);
             sender.sendMessage(text("reload-erreur").replace("{fichier}", parts[0]).replace("{erreur}", parts.length > 1 ? parts[1] : ""));

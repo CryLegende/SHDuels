@@ -6,7 +6,7 @@
 
     <groupId>org.Cry_Legende</groupId>
     <artifactId>SHDuels</artifactId>
-    <version>1.3.0</version>
+    <version>1.4.0</version>
     <packaging>jar</packaging>
 
     <name>SHDuels</name>
@@ -87,13 +87,6 @@
             <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>
             <version>26.3.build.209-stable</version>
-            <scope>provided</scope>
-        </dependency>
-        <!-- Facultatif a l'execution (softdepend) : sans lui, le plugin se comporte comme avant -->
-        <dependency>
-            <groupId>org.Cry_Legende</groupId>
-            <artifactId>SHNetwork</artifactId>
-            <version>1.0</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

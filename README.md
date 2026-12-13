@@ -20,7 +20,7 @@ Utilisé sur : **Opale**.
 
 ## Dépendances
 
-- Optionnelles : `SHNetwork` (mode réseau)
+Aucune.
 
 ## Commandes
 
@@ -30,7 +30,7 @@ Utilisé sur : **Opale**.
 | `/shduels pos1` | — | Définit la position de départ 1 de l'arène à l'endroit où l'on se trouve. | `shduels.admin.pos1` |
 | `/shduels pos2` | — | Définit la position de départ 2 de l'arène. | `shduels.admin.pos2` |
 | `/shduels end` | — | Met fin au duel en cours (la console peut l'utiliser). | `shduels.admin.end` |
-| `/shduels reload` | — | Relit `config.yml` et `messages.yml`. En cas d'erreur YAML, l'ancienne configuration reste en place et le fichier fautif est indiqué. `reseau.actif` demande un redémarrage. | `shduels.admin.reload` |
+| `/shduels reload` | — | Relit `config.yml` et `messages.yml`. En cas d'erreur YAML, l'ancienne configuration reste en place et le fichier fautif est indiqué. | `shduels.admin.reload` |
 | `/shduels status` | — | Affiche l'état du duel, les duellistes et les positions de l'arène. | `shduels.admin.status` |
 
 La forme `/duel admin <pos1|pos2|end|reload|status>` est aussi acceptée.
@@ -45,17 +45,6 @@ La forme `/duel admin <pos1|pos2|end|reload|status>` est aussi acceptée.
 | `shduels.admin.end` | `/shduels end`. | `op` |
 | `shduels.admin.reload` | `/shduels reload`. | `op` |
 | `shduels.admin.status` | `/shduels status`. | `op` |
-
-## Plusieurs serveurs (SHNetwork)
-
-Avec SHNetwork installé et `reseau.actif: true` (valeur par défaut), les duels restent sur le serveur qui héberge l'arène : le monde de `arena.pos1` et `arena.pos2` est celui du spawn, que les autres serveurs ne font que copier (liste `mondes-distants` de SHNetwork).
-
-- Sur un serveur qui ne fait que copier ce monde, `/duel <joueur>` répond que le duel se joue à l'arène du spawn.
-- Un défi vers un joueur connecté sur un autre serveur répond qu'il n'est pas à portée, au lieu de « joueur non trouvé ».
-- Un duelliste qui quitte le serveur en plein duel emporte ses états normaux (vitesse, saut, invulnérabilité), pas ceux du duel.
-- `temp_data.yml` ne vaut que sur le serveur de l'arène : un joueur déconnecté en plein duel y revient (le monde du spawn renvoie vers ce serveur) et y est replacé à sa position d'avant-duel.
-
-Sans SHNetwork, ou avec `reseau.actif: false`, rien ne change.
 
 ## Configuration
 
