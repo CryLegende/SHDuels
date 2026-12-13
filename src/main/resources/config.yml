@@ -9,7 +9,7 @@
 #   /shduels end          Met fin au duel en cours (la console peut l'utiliser).
 #   /shduels reload       Relit config.yml et messages.yml (la console peut l'utiliser). Appliqué au prochain duel ou à la
 #                         prochaine commande ; le duel en cours garde ses durées. En cas d'erreur YAML, l'ancienne
-#                         configuration reste en place et le fichier fautif est indiqué. reseau.actif demande un redémarrage.
+#                         configuration reste en place et le fichier fautif est indiqué.
 #   /shduels status       Affiche l'état du duel, les duellistes et les positions de l'arène (la console peut l'utiliser).
 #   /duel admin <pos1|pos2|end|reload|status> reste accepté comme ancienne forme de /shduels.
 #
@@ -51,10 +51,3 @@ start-sound: "BLOCK_NOTE_BLOCK_PLING 0.6 2"
 lose-sound: "BLOCK_NOTE_BLOCK_BASS 0.35 0.6"
 # Invitation à un duel reçue, entendue seulement par le joueur invité
 invite-sound: "BLOCK_NOTE_BLOCK_PLING 0.6 1.5"
-
-# Mode réseau, actif seulement si SHNetwork est installé. Les duels se jouent dans le monde de arena.pos1 et
-# arena.pos2 : sur un serveur qui ne fait que copier ce monde (liste mondes-distants de SHNetwork), /duel répond
-# que le duel se joue sur le serveur de l'arène, et un défi vers un joueur d'un autre serveur répond qu'il n'est pas
-# à portée au lieu de « joueur non trouvé ». Rien à régler : l'hôte de l'arène est lu dans mondes-distants.
-reseau:
-  actif: true

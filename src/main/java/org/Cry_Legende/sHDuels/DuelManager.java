@@ -601,21 +601,6 @@ public class DuelManager implements Listener {
         clearTempPlayerData(playerUUID);
     }
 
-    /**
-     * Mode réseau : un duelliste qui part vers un autre serveur ne doit pas emporter ses états de duel (vitesse nulle,
-     * saut bloqué, invulnérabilité) : sa sauvegarde les reporterait sur l'autre serveur, où personne ne les retire.
-     * Sur un serveur seul, la reconnexion les nettoie déjà, rien ne change.
-     */
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void onDuelistLeaves(PlayerQuitEvent event) {
-        if (duelState == DuelState.NONE || plugin.network() == null) return;
-        Player leaving = event.getPlayer();
-        if (!leaving.equals(player1) && !leaving.equals(player2)) return;
-        leaving.setInvulnerable(false);
-        leaving.setWalkSpeed(0.2f);
-        leaving.removePotionEffect(PotionEffectType.JUMP_BOOST);
-    }
-
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player disconnectedPlayer = event.getPlayer();
