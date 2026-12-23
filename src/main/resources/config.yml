@@ -42,6 +42,16 @@ allowed-commands:
 - /r
 # Positions de départ des duellistes, écrites par /shduels pos1 et /shduels pos2.
 arena: {}
+# Défi et acceptation refusés quand un des DEUX joueurs a un placeholder (PlaceholderAPI) qui vaut l'une de ces valeurs.
+# message : clé de messages.yml, envoyée aux deux joueurs ({player} = le joueur concerné). Un joueur mort est toujours
+# refusé (refus-mort). Sans PlaceholderAPI, ou placeholder non résolu : pas de refus.
+refus:
+  - placeholder: '%shcombat_en_combat%'
+    valeurs:
+      - 'oui'
+    message: refus-en-combat
+# Son entendu par celui dont le défi ou l'acceptation est refusé
+refus-sound: "ENTITY_VILLAGER_NO 0.6 1"
 # Sons des deux duellistes : « NOM [volume] [hauteur] » (nom de l'enum Sound ou clé minecraft:...), vide ou none = muet.
 # Chaque seconde du compte à rebours 3-2-1
 countdown-sound: "BLOCK_NOTE_BLOCK_HAT 0.5 1"

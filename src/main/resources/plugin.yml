@@ -4,6 +4,8 @@ main: org.Cry_Legende.sHDuels.SHDuels
 api-version: '1.21'
 author: Cry_Legende
 description: Duels 1v1 sur invitation (/duel) dans une arène dédiée, avec commandes bloquées pendant le combat.
+softdepend:
+  - PlaceholderAPI
 commands:
   duel:
     description: Défier un joueur en duel, ou accepter son défi

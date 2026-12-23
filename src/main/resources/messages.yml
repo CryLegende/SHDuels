@@ -1,3 +1,6 @@
+# Défi ou acceptation refusé (config.yml, liste refus), envoyé aux deux joueurs. {player} = le joueur concerné
+refus-en-combat: '&7&l« &6&lSH &8&l» &7Duel impossible pour le moment : &6{player} &7est en combat.'
+refus-mort: '&7&l« &6&lSH &8&l» &7Duel impossible pour le moment : &6{player} &7est mort.'
 duel-already-in-progress: '&8&l« &c&lSH &8&l» &7Un duel est déjà en cours!'
 duel-start: '&8&l« &e&lSH &8&l» &7Début du duel, que le meilleur gagne !'
 you-won: '&8&l« &aVous avez gagné &8&l»'

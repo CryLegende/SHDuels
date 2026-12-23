@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHDuels;
 
+import java.util.List;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.command.Command;
@@ -82,6 +83,11 @@ public class CommandDuel implements CommandExecutor {
             return;
         }
 
+        // Au défi comme à l'acceptation : ni l'un ni l'autre ne doit être refusé
+        if (refuse(player, targetPlayer)) {
+            return;
+        }
+
         // Vérification si la commande est une acceptation de duel
         Invitation received = duelInvitations.get(targetPlayer.getUniqueId());
         if (received != null && received.invited().equals(player.getUniqueId())) {
@@ -122,6 +128,28 @@ public class CommandDuel implements CommandExecutor {
         }.runTaskLater(plugin, plugin.getConfig().getLong("duel-invitation-expiry") * 20L);
     }
 
+
+    /** Vrai si l'un des deux ne peut pas se battre en duel maintenant ; les deux en sont alors prévenus. */
+    private boolean refuse(Player auteur, Player autre) {
+        for (Player concerne : List.of(auteur, autre)) {
+            String cle = concerne.isDead() ? "refus-mort"
+                : Refus.cle(plugin.getConfig().getMapList("refus"), p -> Refus.valeur(concerne, p));
+            if (cle == null) {
+                continue;
+            }
+            String message = plugin.getMessages().getString(cle, "").replace("{player}", concerne.getName());
+            if (!message.isEmpty()) {
+                auteur.sendMessage(message);
+                autre.sendMessage(message);
+            }
+            Son son = duelManager.son("refus-sound", "ENTITY_VILLAGER_NO 0.6 1", 0.6f, 1.0f);
+            if (son != null) {
+                son.jouer(auteur);
+            }
+            return true;
+        }
+        return false;
+    }
 
     /** Texte de duel-received : du JSON de texte (avec clic), comme il est écrit dans messages.yml. */
     private Component parseJsonMessage(String jsonString) {

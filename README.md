@@ -46,6 +46,12 @@ La forme `/duel admin <pos1|pos2|end|reload|status>` est aussi acceptée.
 | `shduels.admin.reload` | `/shduels reload`. | `op` |
 | `shduels.admin.status` | `/shduels status`. | `op` |
 
+## Refus
+
+Un défi et son acceptation sont refusés si l'un des deux joueurs est mort, ou si un placeholder de la liste `refus` de
+`config.yml` vaut l'une de ses `valeurs` (par défaut `%shcombat_en_combat%` = `oui`). Les deux joueurs reçoivent le message
+`message` de `messages.yml`. Demande PlaceholderAPI (facultatif) : sans lui, ou placeholder non résolu, pas de refus.
+
 ## Configuration
 
 Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'ouvrir :
