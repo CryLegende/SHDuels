@@ -1,16 +1,19 @@
 # SHDuels
 #
-# Duels 1v1 sur invitation dans l'arène définie par arena.pos1 et arena.pos2 (un seul duel à la fois par serveur).
+# Duels 1v1 sur invitation dans l'arène définie par arena.pos1 et arena.pos2 (un seul duel à la fois par serveur, les suivants
+# attendent dans une file).
 # Pendant le duel, seules les commandes de allowed-commands restent utilisables.
 #
 # Commandes :
-#   /duel <joueur>        Défie un joueur, ou accepte son défi.
+#   /duel <joueur>        Défie un joueur, ou accepte son défi. Une fenêtre demande l'équipement du duel : chacun le sien, ou un
+#                         équipement prêté (section « equipements »). /duel <joueur> <mien|modèle> le choisit directement.
+#   /duel                 Quitte la file d'attente de l'arène.
 #   /shduels pos1|pos2    Définit les positions de départ de l'arène à l'endroit où l'on se trouve.
 #   /shduels end          Met fin au duel en cours (la console peut l'utiliser).
 #   /shduels reload       Relit config.yml et messages.yml (la console peut l'utiliser). Appliqué au prochain duel ou à la
 #                         prochaine commande ; le duel en cours garde ses durées. En cas d'erreur YAML, l'ancienne
 #                         configuration reste en place et le fichier fautif est indiqué.
-#   /shduels status       Affiche l'état du duel, les duellistes et les positions de l'arène (la console peut l'utiliser).
+#   /shduels status       Affiche l'état du duel, les duellistes, la file et les positions de l'arène (la console peut l'utiliser).
 #   /duel admin <pos1|pos2|end|reload|status> reste accepté comme ancienne forme de /shduels.
 #
 # Permissions :
@@ -21,7 +24,7 @@
 #   shduels.admin.reload   /shduels reload (par défaut : op).
 #   shduels.admin.status   /shduels status (par défaut : op).
 #
-# Les messages sont dans messages.yml. Les positions d'avant-duel sont gardées dans temp_data.yml le temps du duel :
+# Les messages sont dans messages.yml. Les positions et les potions d'avant-duel sont gardées dans temp_data.yml le temps du duel :
 # un joueur déconnecté pendant le duel y est replacé à sa reconnexion.
 # Les positions arena.pos1 et arena.pos2 sont écrites par /shduels pos1 et pos2 : ne pas les éditer à la main.
 
@@ -30,7 +33,7 @@ duel-invitation-expiry: 30 # secondes
 duel-duration-seconds: 300
 # Compte à rebours avant le début du duel, en secondes.
 countdown-duration: 5
-# Rayon, en blocs, autour du gagnant dans lequel la victoire est annoncée.
+# Rayon, en blocs, autour du gagnant dans lequel la victoire est annoncée (forfait compris).
 duel-win-broadcast-radius: 50.0
 # Délai, en ticks (20 ticks = 1 seconde), avant le retour des duellistes à leur position d'avant-duel.
 duel-end-teleport-delay-ticks: 60
@@ -42,7 +45,8 @@ allowed-commands:
 - /r
 # Positions de départ des duellistes, écrites par /shduels pos1 et /shduels pos2.
 arena: {}
-# Défi et acceptation refusés quand un des DEUX joueurs a un placeholder (PlaceholderAPI) qui vaut l'une de ces valeurs.
+# Défi, acceptation et départ d'un duel qui attendait refusés quand un des DEUX joueurs a un placeholder (PlaceholderAPI) qui vaut
+# l'une de ces valeurs, ou une métadonnée posée par un autre plugin (metadonnee : « shparkour.active » pendant un parcours).
 # message : clé de messages.yml, envoyée aux deux joueurs ({player} = le joueur concerné). Un joueur mort est toujours
 # refusé (refus-mort). Sans PlaceholderAPI, ou placeholder non résolu : pas de refus.
 refus:
@@ -50,6 +54,13 @@ refus:
     valeurs:
       - 'oui'
     message: refus-en-combat
+  - placeholder: '%minijeu_role%'
+    valeurs:
+      - player
+      - spectator
+    message: refus-mini-jeu
+  - metadonnee: shparkour.active
+    message: refus-mini-jeu
 # Son entendu par celui dont le défi ou l'acceptation est refusé
 refus-sound: "ENTITY_VILLAGER_NO 0.6 1"
 # Sons des deux duellistes : « NOM [volume] [hauteur] » (nom de l'enum Sound ou clé minecraft:...), vide ou none = muet.
@@ -61,3 +72,66 @@ start-sound: "BLOCK_NOTE_BLOCK_PLING 0.6 2"
 lose-sound: "BLOCK_NOTE_BLOCK_BASS 0.35 0.6"
 # Invitation à un duel reçue, entendue seulement par le joueur invité
 invite-sound: "BLOCK_NOTE_BLOCK_PLING 0.6 1.5"
+
+# Défi accepté alors que l'arène est prise : le duel attend son tour, dans l'ordre d'arrivée, et commence dès qu'elle se libère.
+# Chacun lit sa place ; /duel quitte la file. Un joueur parti, refusé (liste « refus ») ou qui accepte un autre défi annule le
+# duel, et l'autre l'apprend.
+file:
+  # Nombre de duels qui peuvent attendre. 0 : pas de file, un défi accepté pendant un duel est refusé.
+  taille: 5
+  # Attente la plus longue d'un duel, en minutes ; au-delà il est annulé. 0 : sans limite.
+  attente-max-minutes: 15
+  # Secondes entre l'annonce aux deux joueurs et leur départ pour l'arène.
+  annonce-secondes: 5
+
+# Bouton « Revanche » envoyé à chacun après son retour : valable ce nombre de secondes, avec le même équipement. 0 : pas de bouton.
+revanche-secondes: 120
+
+# Équipements prêtés : le même pour les deux joueurs, au choix dans la fenêtre de /duel. Pendant ce duel, l'inventaire de chacun est
+# mis de côté (dossier prets/) puis rendu tel quel, même après une déconnexion ou un arrêt brutal du serveur. Ce qu'un joueur reçoit
+# pendant le duel (vote, quête, clé) lui est donné à la fin. Section vide ({}) : les duels se font avec son propre équipement.
+# Par modèle, dans l'ordre de la fenêtre (le nom de la clé, en minuscules et sans espace, sert dans /duel <joueur> <modèle>) :
+#   nom                                    Nom affiché.
+#   casque, plastron, jambieres, bottes    Armure portée.
+#   main-secondaire                        Objet de la main secondaire.
+#   objets                                 Barre d'action de gauche à droite, puis inventaire.
+# Un objet s'écrit « nom_du_jeu [quantité] [enchantement:niveau ...] ». Les objets prêtés sont incassables, ne se jettent pas et ne
+# sortent pas du duel. Ni bloc, ni seau, ni trident, ni sac : ils ne servent à rien dans ce duel.
+equipements:
+  epee:
+    nom: "Épée"
+    casque: "iron_helmet protection:1"
+    plastron: "iron_chestplate protection:1"
+    jambieres: "iron_leggings protection:1"
+    bottes: "iron_boots protection:1"
+    objets:
+      - "diamond_sword sharpness:1"
+      - "golden_apple 6"
+      - "cooked_beef 16"
+  arc:
+    nom: "Épée et arc"
+    casque: "iron_helmet protection:1"
+    plastron: "iron_chestplate protection:1"
+    jambieres: "iron_leggings protection:1"
+    bottes: "iron_boots protection:1"
+    objets:
+      - "diamond_sword sharpness:1"
+      - "bow power:1"
+      - "golden_apple 4"
+      - "cooked_beef 16"
+      - "arrow 24"
+
+# Objets d'interface d'autres plugins (clé de données namespace:clé) : laissés en place pendant un duel à équipement prêté, jamais
+# comptés comme des objets reçus. Par défaut la case des pages de SHInventoryPages et le bouclier du blocage à l'épée de SHCombat.
+objets-interface:
+  - "shinventorypages:is_switcher"
+  - "shcombat:bouclier_temporaire"
+
+# Fenêtre de /duel (dialogue du jeu)
+dialogues:
+  # false : toujours le choix par des lignes cliquables dans le chat.
+  actif: true
+  # Version de protocole la plus ancienne qui affiche un dialogue (771 = 1.21.6), lue par ViaVersion ; avant, le chat.
+  protocole-min: 771
+  # Le joueur est aveuglé pendant que la fenêtre est ouverte : le texte se lit sur fond noir.
+  aveugler: true

@@ -3,13 +3,16 @@ version: '${project.version}'
 main: org.Cry_Legende.sHDuels.SHDuels
 api-version: '1.21'
 author: Cry_Legende
-description: Duels 1v1 sur invitation (/duel) dans une arène dédiée, avec commandes bloquées pendant le combat.
+description: Duels 1v1 sur invitation (/duel) dans une arène dédiée, avec son équipement ou un équipement prêté, et une file d'attente.
 softdepend:
   - PlaceholderAPI
+  # Démarré après ces plugins, donc arrêté avant eux : les inventaires sont rendus avant que les pages ne soient enregistrées
+  - SHInventoryPages
+  - ViaVersion
 commands:
   duel:
-    description: Défier un joueur en duel, ou accepter son défi
-    usage: /<command> <joueur>
+    description: Défier un joueur en duel, accepter son défi, ou quitter la file d'attente
+    usage: /<command> [joueur] [équipement]
   shduels:
     description: Administration de SHDuels
     usage: /<command> <pos1|pos2|end|reload|status>

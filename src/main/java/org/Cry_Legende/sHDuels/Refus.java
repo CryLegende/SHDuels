@@ -6,17 +6,27 @@ import org.bukkit.entity.Player;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
-/** Liste « refus » de config.yml : un duel est refusé quand un placeholder d'un des deux joueurs vaut l'une des valeurs. */
+/**
+ * Liste « refus » de config.yml : un duel est refusé quand un placeholder d'un des deux joueurs vaut l'une des valeurs, ou quand
+ * un autre plugin a posé une métadonnée sur l'un d'eux (parcours en cours).
+ */
 final class Refus {
 
     private Refus() {
     }
 
     /** Clé de messages.yml de la première règle qui refuse ce joueur, ou null. */
-    static String cle(List<Map<?, ?>> regles, UnaryOperator<String> valeur) {
+    static String cle(List<Map<?, ?>> regles, UnaryOperator<String> valeur, Predicate<String> metadonnee) {
         for (Map<?, ?> regle : regles) {
+            if (regle.get("metadonnee") instanceof String nom) {
+                if (metadonnee.test(nom)) {
+                    return String.valueOf(regle.get("message"));
+                }
+                continue;
+            }
             if (!(regle.get("placeholder") instanceof String placeholder) || !(regle.get("valeurs") instanceof List<?> refusees)) {
                 continue;
             }

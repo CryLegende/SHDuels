@@ -111,6 +111,11 @@ final class AdminCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(text("status-joueurs").replace("{joueurs}",
                 duelists.stream().map(Player::getName).collect(Collectors.joining(", "))));
         }
+        List<FileDuels.Rencontre> attente = plugin.defis().enAttente();
+        if (!attente.isEmpty()) {
+            sender.sendMessage(text("status-file").replace("{duels}",
+                attente.stream().map(r -> r.nomA() + " / " + r.nomB()).collect(Collectors.joining(", "))));
+        }
         sender.sendMessage(text("status-arene").replace("{point}", "pos1").replace("{position}", describe(plugin.getConfig().getLocation("arena.pos1"))));
         sender.sendMessage(text("status-arene").replace("{point}", "pos2").replace("{position}", describe(plugin.getConfig().getLocation("arena.pos2"))));
     }

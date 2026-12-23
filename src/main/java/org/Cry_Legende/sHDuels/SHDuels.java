@@ -10,19 +10,23 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.permissions.Permission;
 import org.bukkit.plugin.PluginManager;
+import org.bukkit.potion.PotionEffect;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Level;
 
 public class SHDuels extends JavaPlugin {
 
     /** Sections de config.yml qui sont des données ou des listes propres au serveur : le jar n'y ajoute rien. */
-    private static final String[] CONTENUS_CONFIG = {"arena"};
+    private static final String[] CONTENUS_CONFIG = {"arena", "equipements"};
 
     private volatile YamlConfiguration config;
     private volatile FileConfiguration messages;
@@ -32,6 +36,10 @@ public class SHDuels extends JavaPlugin {
     private File tempDataFile;
     private DuelManager duelManager;
     private AdminCommand admin;
+    private Vestiaire vestiaire;
+    private Defis defis;
+    private DialogBlindness aveuglement;
+    private volatile Map<String, Equipement> equipements = Map.of();
 
     @Override
     public void onEnable() {
@@ -47,21 +55,55 @@ public class SHDuels extends JavaPlugin {
         // temp_data.yml (et config.yml) sont lus à la première utilisation : les mondes chargés après onEnable (PhantomWorlds)
         // sont alors connus, sinon leurs positions seraient lues nulles puis effacées à la prochaine écriture.
 
-        duelManager = new DuelManager(this);
+        Pages pages = getServer().getPluginManager().isPluginEnabled("SHInventoryPages") ? LienPages.ouvrir() : Pages.AUCUNE;
+        vestiaire = new Vestiaire(this, pages);
+        lireEquipements();
+        duelManager = new DuelManager(this, vestiaire);
         // Enregistre DuelManager UNE SEULE FOIS
         getServer().getPluginManager().registerEvents(duelManager, this);
 
-        getCommand("duel").setExecutor(new CommandDuel(this, duelManager));
+        aveuglement = new DialogBlindness(this, getConfig().getBoolean("dialogues.aveugler", true));
+        defis = new Defis(this, duelManager, aveuglement);
+        pm.registerEvents(defis, this);
+        pm.registerEvents(new EcoutePret(this, duelManager, vestiaire, pages), this);
+        CommandDuel duel = new CommandDuel(this, defis);
+        getCommand("duel").setExecutor(duel);
+        getCommand("duel").setTabCompleter(duel);
         admin = new AdminCommand(this, duelManager);
         PluginCommand adminCommand = getCommand("shduels");
         if (adminCommand != null) {
             adminCommand.setExecutor(admin);
             adminCommand.setTabCompleter(admin);
         }
-        getServer().getPluginManager().registerEvents(new PlayerJoinListener(this), this);
-        // La ligne redondante getServer().getPluginManager().registerEvents(duelManager, this); a été supprimée.
+        pm.registerEvents(new PlayerJoinListener(this, vestiaire), this);
+        getServer().getScheduler().runTaskTimer(this, vestiaire::ranger, 10L, 10L);
+        // Plugin rechargé serveur allumé : un joueur déjà là peut avoir un inventaire à reprendre
+        getServer().getOnlinePlayers().forEach(vestiaire::verifier);
 
         getLogger().info("SHDuels a été activé !");
+    }
+
+    /** Texte de messages.yml, couleurs déjà traduites ; vide si la clé n'existe ni sur le serveur ni dans le jar. */
+    String texte(String cle) {
+        return getMessages().getString(cle, "");
+    }
+
+    /** Équipements prêtés de config.yml, dans l'ordre du fichier. */
+    Map<String, Equipement> equipements() {
+        return equipements;
+    }
+
+    Defis defis() {
+        return defis;
+    }
+
+    /** Relit les équipements prêtés et les objets d'interface. Sans section « equipements » sur le serveur, celle du jar. */
+    private void lireEquipements() {
+        FileConfiguration lue = getConfig();
+        ConfigurationSection section = lue.isSet("equipements") || lue.getDefaults() == null
+            ? lue.getConfigurationSection("equipements") : lue.getDefaults().getConfigurationSection("equipements");
+        equipements = Equipement.lire(section, texte("pret.mention"), vestiaire.marque(), getLogger());
+        vestiaire.interfaces(lue.getStringList("objets-interface"));
     }
 
     /** Commande d'administration, aussi appelée par la forme historique /duel admin. */
@@ -97,6 +139,8 @@ public class SHDuels extends JavaPlugin {
         }
         config = newConfig;
         messages = loadedMessages;
+        lireEquipements();
+        aveuglement.setEnabled(newConfig.getBoolean("dialogues.aveugler", true));
         return null;
     }
 
@@ -140,6 +184,9 @@ public class SHDuels extends JavaPlugin {
         // Logique pour terminer proprement les duels en cours si nécessaire
         if (duelManager != null) {
             duelManager.forceEndAllDuels(); // Ajoute cette méthode à DuelManager
+        }
+        if (aveuglement != null) {
+            aveuglement.shutdown();
         }
         // Ni saveConfig() ni saveTempData() ici : chaque modification est déjà écrite sur le moment, et réécrire à l'arrêt
         // effacerait les positions dont le monde n'est pas chargé.
@@ -193,18 +240,9 @@ public class SHDuels extends JavaPlugin {
                 }
             }
         }
-        for (String key : loaded.getKeys(false)) { // false pour ne pas aller en profondeur
+        for (String key : loaded.getKeys(true)) {
             if (loaded.isString(key)) {
                 loaded.set(key, Couleurs.sections(loaded.getString(key)));
-            } else if (loaded.isConfigurationSection(key)) { // Pour les sections comme "countdown"
-                ConfigurationSection section = loaded.getConfigurationSection(key);
-                if (section != null) {
-                    for (String subKey : section.getKeys(false)) {
-                        if (section.isString(subKey)) {
-                            section.set(subKey, Couleurs.sections(section.getString(subKey)));
-                        }
-                    }
-                }
             }
         }
         return loaded;
@@ -212,17 +250,29 @@ public class SHDuels extends JavaPlugin {
 
     // loadMessages() n'est plus nécessaire si reloadMessages fait le travail.
 
-    /** Position d'un joueur avant son duel (null s'il n'en a pas, ou si son monde n'est pas chargé). */
-    public Location savedLocation(UUID id) {
+    /** Position et potions d'un joueur avant son duel (null s'il n'en a pas, ou si son monde n'est pas chargé). */
+    DuelManager.PlayerData saved(UUID id) {
         synchronized (tempVerrou) {
-            return tempData().getLocation(id + ".originalLocation");
+            Location where = tempData().getLocation(id + ".originalLocation");
+            if (where == null) {
+                return null;
+            }
+            List<PotionEffect> effects = new ArrayList<>();
+            for (Object o : tempData().getList(id + ".effets", List.of())) {
+                if (o instanceof PotionEffect effect) {
+                    effects.add(effect);
+                }
+            }
+            return new DuelManager.PlayerData(where, effects, tempData().getDouble(id + ".absorption"));
         }
     }
 
-    /** Note la position d'avant-duel (en mémoire ; {@link #saveTempData()} l'écrit). */
-    public void rememberLocation(UUID id, Location where) {
+    /** Note ce qu'un joueur a en entrant (en mémoire ; {@link #saveTempData()} l'écrit). */
+    void remember(UUID id, DuelManager.PlayerData data) {
         synchronized (tempVerrou) {
-            tempData().set(id + ".originalLocation", where);
+            tempData().set(id + ".originalLocation", data.lieu());
+            tempData().set(id + ".effets", data.effets().isEmpty() ? null : List.copyOf(data.effets()));
+            tempData().set(id + ".absorption", data.absorption() > 0 ? data.absorption() : null);
         }
     }
 

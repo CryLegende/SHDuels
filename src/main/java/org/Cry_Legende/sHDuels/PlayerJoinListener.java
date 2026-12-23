@@ -1,23 +1,23 @@
 package org.Cry_Legende.sHDuels;
 
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.potion.PotionEffect;
 
 import java.util.UUID;
 
-/** Un joueur déconnecté en plein duel est replacé à sa position d'avant-duel quand il revient. */
+/** Un joueur déconnecté en plein duel retrouve son inventaire et sa position d'avant-duel quand il revient. */
 public class PlayerJoinListener implements Listener {
 
     private final SHDuels plugin;
+    private final Vestiaire vestiaire;
 
-    public PlayerJoinListener(SHDuels plugin) {
+    PlayerJoinListener(SHDuels plugin, Vestiaire vestiaire) {
         this.plugin = plugin;
+        this.vestiaire = vestiaire;
     }
 
     @EventHandler
@@ -25,28 +25,36 @@ public class PlayerJoinListener implements Listener {
         Player player = event.getPlayer();
         UUID playerUUID = player.getUniqueId();
 
+        // Tout de suite : SHInventoryPages lit l'inventaire porté quand il a chargé les pages, au tick suivant au plus tôt
+        boolean interrupted = vestiaire.verifier(player);
+
         // Position d'avant-duel gardée dans temp_data.yml (rien si le joueur n'a pas quitté en plein duel)
-        Location originalLocation = plugin.savedLocation(playerUUID);
-        if (originalLocation == null) {
+        DuelManager.PlayerData avant = plugin.saved(playerUUID);
+        if (avant == null && !interrupted) {
             return;
         }
         plugin.getLogger().info("Données de duel trouvées pour " + player.getName() + " à la reconnexion. Restauration en cours...");
         // Différer la téléportation pour s'assurer que le joueur est pleinement chargé
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (player.isOnline()) { // Double-vérifier que le joueur est toujours en ligne
-                player.teleport(originalLocation);
-                // Restaurer d'autres états si nécessaire (vie, faim, effets)
-                player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
-                player.setFoodLevel(20);
-                player.setFireTicks(0);
-                for (PotionEffect effect : player.getActivePotionEffects()) {
-                    player.removePotionEffect(effect.getType()); // Nettoyer tous les effets
-                }
-                player.setWalkSpeed(0.2f); // Vitesse normale
-                player.setInvulnerable(false); // S'assurer qu'il n'est pas invulnérable
-
-                plugin.getLogger().info(player.getName() + " restauré à sa position d'avant-duel.");
+            if (!player.isConnected()) {
+                return; // Reparti : sa position l'attend encore
             }
+            if (avant != null) {
+                player.teleport(avant.lieu());
+            }
+            // Effets du compte à rebours retirés, potions d'avant-duel rendues ; un effet sans fin appartient au plugin qui l'a posé
+            DuelManager.libererSaut(player);
+            DuelManager.retirerEffets(player, false);
+            if (avant != null) {
+                DuelManager.rendreEffets(player, avant);
+            }
+            player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
+            player.setFoodLevel(20);
+            player.setFireTicks(0);
+            player.setWalkSpeed(0.2f); // Vitesse normale
+            player.setInvulnerable(false); // S'assurer qu'il n'est pas invulnérable
+
+            plugin.getLogger().info(player.getName() + (avant != null ? " restauré à sa position d'avant-duel." : " remis en état après son duel."));
             // Supprimer les données du joueur de temp_data.yml après restauration
             plugin.forgetLocation(playerUUID);
         }, 20L); // Délai de 1 seconde (20 ticks)

@@ -2,7 +2,6 @@ package org.Cry_Legende.sHDuels;
 
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Constructor;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -15,17 +14,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class InvitationTest {
 
     @Test
-    void deuxInvitationsAuMemeJoueurSontDistinctes() throws Exception {
-        Class<?> type = Class.forName("org.Cry_Legende.sHDuels.CommandDuel$Invitation");
-        Constructor<?> constructor = type.getDeclaredConstructor(UUID.class);
-        constructor.setAccessible(true);
+    void deuxInvitationsAuMemeJoueurSontDistinctes() {
         UUID invite = UUID.randomUUID();
         UUID inviteur = UUID.randomUUID();
-        Object premiere = constructor.newInstance(invite);
-        Object seconde = constructor.newInstance(invite);
+        Defis.Invitation premiere = new Defis.Invitation(invite, Defis.MIEN);
+        Defis.Invitation seconde = new Defis.Invitation(invite, Defis.MIEN);
         assertNotEquals(premiere, seconde);
 
-        ConcurrentMap<UUID, Object> invitations = new ConcurrentHashMap<>();
+        ConcurrentMap<UUID, Defis.Invitation> invitations = new ConcurrentHashMap<>();
         invitations.put(inviteur, premiere);
         invitations.remove(inviteur); // acceptée
         invitations.put(inviteur, seconde); // nouvelle invitation au même joueur

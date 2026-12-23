@@ -8,6 +8,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -20,14 +21,21 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import net.kyori.adventure.util.Ticks;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 
 public class DuelManager implements Listener {
 
+    /** Amplificateur de saut qui cloue au sol pendant le compte à rebours et la fin du duel. */
+    private static final int SAUT_BLOQUE = 128;
+
     private final SHDuels plugin;
+    private final Vestiaire vestiaire;
     // Les événements (dégâts, commandes, départs) arrivent de plusieurs fils et les tâches sur le fil principal :
     // l'état du duel est volatile et ses changements (début, fin) se décident sous ce verrou.
     private final Object verrou = new Object();
@@ -35,16 +43,24 @@ public class DuelManager implements Listener {
     private volatile DuelState duelState = DuelState.NONE;
     private volatile Player player1; // Participant 1
     private volatile Player player2; // Participant 2
+    private volatile String equipement = Defis.MIEN; // Équipement du duel : celui de chacun, ou un modèle prêté
+    private volatile boolean revanche; // Le duel est allé au combat et s'est fini sans départ : une revanche a un sens
     private volatile BukkitTask duelTimeoutTask; // Tâche pour la durée maximale du duel
     private volatile BukkitTask actionbarTask; // Tâche pour l'actionbar
 
-    public DuelManager(SHDuels plugin) {
+    DuelManager(SHDuels plugin, Vestiaire vestiaire) {
         this.plugin = plugin;
+        this.vestiaire = vestiaire;
     }
 
     /** Vrai quand aucun duel n'est en préparation, en cours ou en fin. */
     public boolean isIdle() {
         return duelState == DuelState.NONE;
+    }
+
+    /** Vrai si ce joueur est l'un des deux duellistes, du compte à rebours au retour. */
+    boolean seBat(Player player) {
+        return duelState != DuelState.NONE && (player.equals(player1) || player.equals(player2));
     }
 
     /** Clé du texte de l'état du duel dans messages.yml (etat-aucun, etat-preparation, etat-en-cours, etat-fin). */
@@ -73,10 +89,29 @@ public class DuelManager implements Listener {
         if (p2 != null && p2.isOnline()) p2.sendMessage(alreadyInProgressMsg);
     }
 
-    public void startDuel(Player p1, Player p2) {
+    /** @param choix {@link Defis#MIEN} ou un modèle de la section « equipements » de config.yml */
+    void startDuel(Player p1, Player p2, String choix) {
         if (duelState != DuelState.NONE) {
             refuseDuelEnCours(p1, p2);
             return;
+        }
+
+        Equipement prete = choix.equals(Defis.MIEN) ? null : plugin.equipements().get(choix);
+        if (prete == null && !choix.equals(Defis.MIEN)) {
+            // Modèle retiré de config.yml depuis le défi
+            dire(p1, "pret.impossible");
+            dire(p2, "pret.impossible");
+            return;
+        }
+        if (prete != null) {
+            for (Player p : List.of(p1, p2)) {
+                if (!vestiaire.libre(p)) {
+                    String refus = plugin.texte("refus-inventaire").replace("{player}", p.getName());
+                    p1.sendMessage(refus);
+                    p2.sendMessage(refus);
+                    return;
+                }
+            }
         }
 
         Location arenaPos1 = plugin.getConfig().getLocation("arena.pos1");
@@ -106,40 +141,105 @@ public class DuelManager implements Listener {
             duelState = DuelState.PREPARATION;
             player1 = p1;
             player2 = p2;
+            equipement = choix;
+            revanche = false;
         }
 
         savePlayerData(p1);
         savePlayerData(p2);
         plugin.saveTempData();
 
-        preparePlayerForDuel(p1);
-        preparePlayerForDuel(p2);
+        if (prete != null && !vestiaire.preter(prete, List.of(p1, p2))) {
+            // Rien n'a été vidé : l'arène est rendue tout de suite
+            clearTempPlayerData(p1.getUniqueId());
+            clearTempPlayerData(p2.getUniqueId());
+            synchronized (verrou) {
+                playerDataMap.clear();
+                player1 = null;
+                player2 = null;
+                duelState = DuelState.NONE;
+            }
+            dire(p1, "pret.impossible");
+            dire(p2, "pret.impossible");
+            return;
+        }
+        if (prete != null) {
+            String depart = plugin.texte("pret.depart").replace("{nom}", prete.nom());
+            p1.sendMessage(depart);
+            p2.sendMessage(depart);
+        }
 
-        teleportToArena(p1, p2);
+        preparePlayerForDuel(p1, prete != null);
+        preparePlayerForDuel(p2, prete != null);
+
+        if (!teleportToArena(p1, p2)) {
+            plugin.getLogger().warning("[Duel] Téléportation vers l'arène refusée par un autre plugin, duel annulé.");
+            dire(p1, "duel-teleport-denied");
+            dire(p2, "duel-teleport-denied");
+            endDuel(null, null);
+            return;
+        }
         prepareCountdown();
 
         plugin.getLogger().info("[Duel] Duel démarré entre " + p1.getName() + " et " + p2.getName() + ". État: PREPARATION.");
     }
 
-    private void preparePlayerForDuel(Player player) {
+    private void dire(Player player, String cle) {
+        if (player != null && player.isOnline()) player.sendMessage(plugin.texte(cle));
+    }
+
+    private void preparePlayerForDuel(Player player, boolean prete) {
         if (player == null || !player.isOnline()) return;
+        // Ni monture, ni joueur sur la tête : la téléportation serait refusée
+        player.leaveVehicle();
+        player.eject();
+        player.closeDialog();
+        retirerEffets(player, prete);
         player.setFoodLevel(20);
         player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
         player.setFireTicks(0);
-        for (PotionEffect effect : player.getActivePotionEffects()) {
-            player.removePotionEffect(effect.getType());
-        }
         setInvincibility(player, true);
         setMovementAndJump(player, 0f, false);
+    }
+
+    /**
+     * Potions bues (durée limitée) : rendues à la fin du duel. Un effet sans fin vient d'un enchantement porté ou d'un autre plugin,
+     * qui le remet lui-même : avec son propre équipement le joueur le garde, avec un équipement prêté il part aussi.
+     */
+    static void retirerEffets(Player player, boolean sansFin) {
+        for (PotionEffect effect : player.getActivePotionEffects()) {
+            if (sansFin || !effect.isInfinite() || effect.getType().equals(PotionEffectType.BLINDNESS)) {
+                player.removePotionEffect(effect.getType());
+            }
+        }
+    }
+
+    /** Rend les potions bues avant le duel, avec les cœurs d'absorption qu'il en restait. */
+    static void rendreEffets(Player player, PlayerData data) {
+        if (data.effets().isEmpty()) return;
+        double absorption = player.getAbsorptionAmount();
+        player.addPotionEffects(data.effets());
+        player.setAbsorptionAmount(Math.min(player.getAbsorptionAmount(), Math.max(absorption, data.absorption())));
     }
 
     private void setMovementAndJump(Player player, float walkSpeed, boolean canJump) {
         if (player == null || !player.isOnline()) return;
         player.setWalkSpeed(walkSpeed);
         if (!canJump) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, Integer.MAX_VALUE, 128, false, false, false));
+            player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, Integer.MAX_VALUE, SAUT_BLOQUE, false, false, false));
         } else {
+            libererSaut(player);
+        }
+    }
+
+    /** Retire le blocage du saut ; un bonus de saut qu'il recouvrait (enchantement, potion) revient. */
+    static void libererSaut(Player player) {
+        PotionEffect saut = player.getPotionEffect(PotionEffectType.JUMP_BOOST);
+        if (saut != null && saut.getAmplifier() == SAUT_BLOQUE) {
             player.removePotionEffect(PotionEffectType.JUMP_BOOST);
+            if (saut.getHiddenPotionEffect() != null) {
+                player.addPotionEffect(saut.getHiddenPotionEffect());
+            }
         }
     }
 
@@ -151,9 +251,9 @@ public class DuelManager implements Listener {
 
     private void savePlayerData(Player player) {
         if (player == null || !player.isOnline()) return;
-        Location where = player.getLocation().clone();
-        playerDataMap.put(player.getUniqueId(), new PlayerData(where));
-        plugin.rememberLocation(player.getUniqueId(), where); // écrit sur disque par l'appelant, une fois pour les deux joueurs
+        PlayerData data = PlayerData.de(player);
+        playerDataMap.put(player.getUniqueId(), data);
+        plugin.remember(player.getUniqueId(), data); // écrit sur disque par l'appelant, une fois pour les deux joueurs
     }
 
     private void clearTempPlayerData(UUID playerUUID) {
@@ -161,15 +261,20 @@ public class DuelManager implements Listener {
         plugin.forgetLocation(playerUUID);
     }
 
-    private void teleportToArena(Player p1, Player p2) {
+    private boolean teleportToArena(Player p1, Player p2) {
         Location pos1 = plugin.getConfig().getLocation("arena.pos1");
         Location pos2 = plugin.getConfig().getLocation("arena.pos2");
 
         plugin.getLogger().info("[Duel] Téléportation de " + (p1 != null ? p1.getName() : "N/A") + " vers pos1 (" + (pos1 != null && pos1.getWorld() != null ? pos1.getWorld().getName() : "Monde Invalide") + ") et "
             + (p2 != null ? p2.getName() : "N/A") + " vers pos2 (" + (pos2 != null && pos2.getWorld() != null ? pos2.getWorld().getName() : "Monde Invalide") + ").");
 
-        if (p1 != null && p1.isOnline() && pos1 != null) p1.teleport(pos1);
-        if (p2 != null && p2.isOnline() && pos2 != null) p2.teleport(pos2);
+        return p1.teleport(pos1) && p2.teleport(pos2);
+    }
+
+    /** Monde de l'arène, ou null s'il n'est pas réglé ou pas chargé. */
+    private World arenaWorld() {
+        Location pos1 = plugin.getConfig().getLocation("arena.pos1");
+        return pos1 == null ? null : pos1.getWorld();
     }
 
     /** Son de config « NOM [volume] [hauteur] » (valeurs de la charte quand elles manquent) ; null = muet. */
@@ -223,6 +328,16 @@ public class DuelManager implements Listener {
     // ignoreCancelled : un dégât annulé par une autre extension (zone sans PvP...) n'a pas eu lieu et ne doit pas terminer le duel
     @EventHandler(ignoreCancelled = true)
     public void onPlayerDamage(EntityDamageEvent event) {
+        coup(event);
+    }
+
+    /** Relu en dernier : un enchantement ou un autre plugin a pu renforcer le coup après la première lecture. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlayerDamageFinal(EntityDamageEvent event) {
+        coup(event);
+    }
+
+    private void coup(EntityDamageEvent event) {
         // Cet événement passe pour tout dégât du serveur : sortie immédiate quand aucun duel n'est ouvert
         if (duelState == DuelState.NONE || !(event.getEntity() instanceof Player damagedPlayer)) {
             return;
@@ -252,6 +367,23 @@ public class DuelManager implements Listener {
                     endDuel(winner, loser);
                 }
             }
+        }
+    }
+
+    /**
+     * Un duelliste ne meurt jamais, même sans passer par un dégât (commande, autre plugin) : il garde ses objets, son EXP, et le duel est
+     * perdu.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onPlayerDeath(PlayerDeathEvent event) {
+        Player mort = event.getPlayer();
+        if (!seBat(mort)) {
+            return;
+        }
+        event.setCancelled(true);
+        event.setReviveHealth(mort.getAttribute(Attribute.MAX_HEALTH).getValue());
+        if (duelState == DuelState.DUELING) {
+            endDuel(mort.equals(player1) ? player2 : player1, mort);
         }
     }
 
@@ -409,7 +541,7 @@ public class DuelManager implements Listener {
     /**
      * {@code leaving} : duelliste qui se déconnecte. Pendant PlayerQuitEvent il compte encore comme en ligne : il ne
      * reçoit ni titre ni effets de fin (invulnérabilité, vitesse nulle, saut bloqué, cécité), sa sauvegarde les
-     * garderait. Les annonces ne changent pas.
+     * garderait. L'autre gagne par forfait.
      */
     private void endDuel(Player winner, Player loser, Player leaving) {
         DuelState previousState;
@@ -421,6 +553,8 @@ public class DuelManager implements Listener {
             previousState = duelState;
             duelState = DuelState.END;
         }
+        // Fini au combat, à la mort de l'un ou au bout du temps (temps écoulé : titre déjà affiché) ; pas après un départ
+        revanche = previousState == DuelState.DUELING && leaving == null;
         plugin.getLogger().info("[Duel] endDuel appelé. Précédent état: " + previousState + ". Gagnant: " + (winner != null ? winner.getName() : "Aucun") + ", Perdant: " + (loser != null ? loser.getName() : "Aucun"));
 
         cancelTasks();
@@ -462,29 +596,12 @@ public class DuelManager implements Listener {
             }
         }
 
-        if (winner != null && loser != null && winner.isOnline() && loser.isOnline()) {
-            String broadcastMessage = plugin.getMessages().getString("duel-win-broadcast")
+        if (winner != null && winner.isOnline()) {
+            // Forfait : le perdant est parti (pendant son départ, il compte encore comme en ligne)
+            boolean forfeit = loser == null || loser == leaving || !loser.isOnline();
+            annoncerAutour(winner, plugin.texte(forfeit ? "duel-win-forfeit-broadcast" : "duel-win-broadcast")
                 .replace("{winner}", winner.getName())
-                .replace("{loser}", loser.getName());
-
-            Location arenaLocationForBroadcast = winner.getLocation();
-            double broadcastRadius = plugin.getConfig().getDouble("duel-win-broadcast-radius", 50.0);
-            int sentMessages = 0;
-
-            for (Player onlinePlayer : arenaLocationForBroadcast.getWorld().getPlayers()) {
-                if (onlinePlayer.getLocation().distanceSquared(arenaLocationForBroadcast) <= broadcastRadius * broadcastRadius) {
-                    onlinePlayer.sendMessage(broadcastMessage);
-                    sentMessages++;
-                }
-            }
-            plugin.getLogger().info("[Duel] Annonce de victoire locale envoyée à " + sentMessages + " joueur(s) autour de " + winner.getName() + " (rayon: " + broadcastRadius + ").");
-
-        } else if (winner != null && winner.isOnline() && (loser == null || !loser.isOnline())) {
-            String forfeitMessage = plugin.getMessages().getString("duel-win-forfeit-broadcast")
-                .replace("{winner}", winner.getName())
-                .replace("{loser}", (loser != null ? loser.getName() : plugin.getMessages().getString("forfeit-absent-loser")));
-            Bukkit.broadcast(Couleurs.composant(forfeitMessage)); // Forfait reste global pour l'instant
-            plugin.getLogger().info("[Duel] Annonce de victoire par forfait (globale). Message: " + forfeitMessage);
+                .replace("{loser}", loser != null ? loser.getName() : plugin.texte("forfeit-absent-loser")));
         }
 
         long teleportDelayTicks = plugin.getConfig().getLong("duel-end-teleport-delay-ticks", 60L);
@@ -494,18 +611,13 @@ public class DuelManager implements Listener {
                 Player localP1 = player1;
                 Player localP2 = player2;
 
-                if (localP1 != null && localP1.isOnline()) {
-                    restorePlayerData(localP1);
-                    setInvincibility(localP1, false);
-                    setMovementAndJump(localP1, 0.2f, true);
-                }
-                if (localP2 != null && localP2.isOnline()) {
-                    restorePlayerData(localP2);
-                    setInvincibility(localP2, false);
-                    setMovementAndJump(localP2, 0.2f, true);
-                }
+                // isConnected et non isOnline : un joueur reparti puis revenu pendant ces quelques secondes a une autre session
+                boolean present1 = localP1 != null && localP1.isConnected();
+                boolean present2 = localP2 != null && localP2.isConnected();
+                if (present1) renvoyer(localP1);
+                if (present2) renvoyer(localP2);
 
-                if ((localP1 != null && localP1.isOnline()) || (localP2 != null && localP2.isOnline())) {
+                if (present1 || present2) {
                     plugin.getLogger().info("[Duel] Joueurs restaurés après le duel.");
                 }
 
@@ -522,11 +634,61 @@ public class DuelManager implements Listener {
                 }
                 if (reset) {
                     plugin.getLogger().info("[Duel] État du duel réinitialisé à NONE.");
+                    if (revanche && present1 && present2) {
+                        plugin.defis().proposerRevanche(localP1, localP2, equipement);
+                    }
+                    plugin.defis().avancer();
                 } else {
                     plugin.getLogger().info("[Duel] État du duel non réinitialisé à NONE car un autre duel pourrait être en cours ou les joueurs ne correspondent pas (p1: " + DuelManager.this.player1 + ", p2: " + DuelManager.this.player2 + "). État actuel: " + duelState);
                 }
             }
         }.runTaskLater(plugin, teleportDelayTicks);
+    }
+
+    /**
+     * Rend à un duelliste ce qu'il avait en entrant : inventaire mis de côté, position, vie, effets, puis ce qu'il a reçu entre-temps.
+     * Serveur en cours d'arrêt : une téléportation vers un autre monde échouerait, il est replacé à sa prochaine connexion
+     * (temp_data.yml).
+     */
+    private void renvoyer(Player player) {
+        essayer(player, () -> {
+            if (vestiaire.porte(player)) {
+                vestiaire.remettre(player);
+            } else {
+                vestiaire.reprendre(player, arenaWorld());
+            }
+        });
+        if (!Bukkit.isStopping()) {
+            essayer(player, () -> restorePlayerData(player));
+        }
+        essayer(player, () -> {
+            setInvincibility(player, false);
+            setMovementAndJump(player, 0.2f, true);
+        });
+        essayer(player, () -> vestiaire.donner(player));
+    }
+
+    /** Une étape du retour : une erreur ne retient ni les suivantes, ni l'autre duelliste, ni l'arène. */
+    private void essayer(Player player, Runnable etape) {
+        try {
+            etape.run();
+        } catch (RuntimeException e) {
+            // Le fichier de prêt et temp_data.yml restent : ce qui manque est rendu à la prochaine connexion
+            plugin.getLogger().log(Level.SEVERE, "[Duel] Retour de " + player.getName() + " incomplet, la suite à sa prochaine connexion", e);
+        }
+    }
+
+    /** Résultat d'un duel : lu par les joueurs autour du gagnant, et eux seuls. */
+    private void annoncerAutour(Player winner, String message) {
+        double rayon = plugin.getConfig().getDouble("duel-win-broadcast-radius", 50.0);
+        int lus = 0;
+        for (Player proche : winner.getWorld().getPlayers()) {
+            if (proche.getLocation().distanceSquared(winner.getLocation()) <= rayon * rayon) {
+                proche.sendMessage(message);
+                lus++;
+            }
+        }
+        plugin.getLogger().info("[Duel] Résultat annoncé à " + lus + " joueur(s) autour de " + winner.getName() + " (rayon: " + rayon + ").");
     }
 
     private void cancelTasks() {
@@ -543,7 +705,7 @@ public class DuelManager implements Listener {
     }
 
     /** Sous-titre seul (le titre reste vide), durées en ticks. */
-    private static void titre(Player player, String sousTitre, int apparition, int duree, int disparition) {
+    static void titre(Player player, String sousTitre, int apparition, int duree, int disparition) {
         player.showTitle(Title.title(Component.empty(), Couleurs.composant(sousTitre),
             Title.Times.times(Ticks.duration(apparition), Ticks.duration(duree), Ticks.duration(disparition))));
     }
@@ -555,17 +717,14 @@ public class DuelManager implements Listener {
 
         UUID playerUUID = player.getUniqueId();
         PlayerData data = playerDataMap.get(playerUUID);
-        Location restoreLocation = null;
-
-        if (data != null && data.getOriginalLocation() != null) {
-            restoreLocation = data.getOriginalLocation();
-        } else {
-            Location locFromTemp = plugin.savedLocation(playerUUID);
-            if (locFromTemp != null) {
-                restoreLocation = locFromTemp;
+        if (data == null) {
+            data = plugin.saved(playerUUID);
+            if (data != null) {
                 plugin.getLogger().info("[Duel] Position restaurée depuis temp_data.yml pour " + player.getName());
             }
         }
+        Location restoreLocation = data == null ? null : data.lieu();
+        player.eject();
 
         if (restoreLocation != null) {
             player.teleport(restoreLocation);
@@ -579,14 +738,10 @@ public class DuelManager implements Listener {
             }
         }
 
-        player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
-        player.setFoodLevel(20);
-        player.setFireTicks(0);
-        if (player.hasPotionEffect(PotionEffectType.JUMP_BOOST)) {
-            PotionEffect jumpEffect = player.getPotionEffect(PotionEffectType.JUMP_BOOST);
-            if (jumpEffect != null && jumpEffect.getAmplifier() == 128) {
-                player.removePotionEffect(PotionEffectType.JUMP_BOOST);
-            }
+        libererSaut(player);
+        if (!equipement.equals(Defis.MIEN)) {
+            // Les effets des objets prêtés (pommes dorées) restent dans l'arène
+            retirerEffets(player, false);
         }
         if (player.hasPotionEffect(PotionEffectType.BLINDNESS)) {
             PotionEffect blindEffect = player.getPotionEffect(PotionEffectType.BLINDNESS);
@@ -594,6 +749,12 @@ public class DuelManager implements Listener {
                 player.removePotionEffect(PotionEffectType.BLINDNESS);
             }
         }
+        if (data != null) {
+            rendreEffets(player, data);
+        }
+        player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
+        player.setFoodLevel(20);
+        player.setFireTicks(0);
         player.setWalkSpeed(0.2f);
 
         // Les données temporaires ne doivent plus impacter les reconnexions
@@ -604,6 +765,11 @@ public class DuelManager implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player disconnectedPlayer = event.getPlayer();
+        // Inventaire rendu d'abord, à tout moment du duel : le serveur enregistre le joueur juste après cet évènement
+        if (seBat(disconnectedPlayer) && !vestiaire.porte(disconnectedPlayer)) {
+            vestiaire.reprendre(disconnectedPlayer, arenaWorld());
+        }
+        vestiaire.depart(disconnectedPlayer);
 
         // Pas pendant la phase de fin (célébration) : le duel est déjà terminé, le rejouer annoncerait l'autre joueur vainqueur.
         // Le départ est rattrapé à la reconnexion (temp_data.yml).
@@ -641,17 +807,13 @@ public class DuelManager implements Listener {
             Player p1Ref = player1;
             Player p2Ref = player2;
 
-            if (p1Ref != null && p1Ref.isOnline()) {
+            if (p1Ref != null && p1Ref.isConnected()) {
                 p1Ref.sendMessage(plugin.getMessages().getString("duel-interrupted"));
-                restorePlayerData(p1Ref);
-                setInvincibility(p1Ref, false);
-                setMovementAndJump(p1Ref, 0.2f, true);
+                renvoyer(p1Ref);
             }
-            if (p2Ref != null && p2Ref.isOnline()) {
+            if (p2Ref != null && p2Ref.isConnected()) {
                 p2Ref.sendMessage(plugin.getMessages().getString("duel-interrupted"));
-                restorePlayerData(p2Ref);
-                setInvincibility(p2Ref, false);
-                setMovementAndJump(p2Ref, 0.2f, true);
+                renvoyer(p2Ref);
             }
 
             cancelTasks();
@@ -674,15 +836,13 @@ public class DuelManager implements Listener {
         END
     }
 
-    private static class PlayerData {
-        private final Location originalLocation;
+    /** Ce qu'un joueur retrouve après son duel, quel que soit l'équipement : sa position et ses potions bues. */
+    record PlayerData(Location lieu, Collection<PotionEffect> effets, double absorption) {
 
-        public PlayerData(Location originalLocation) {
-            this.originalLocation = originalLocation;
-        }
-
-        public Location getOriginalLocation() {
-            return originalLocation;
+        static PlayerData de(Player player) {
+            List<PotionEffect> effets = new ArrayList<>(player.getActivePotionEffects());
+            effets.removeIf(PotionEffect::isInfinite);
+            return new PlayerData(player.getLocation(), effets, player.getAbsorptionAmount());
         }
     }
 }

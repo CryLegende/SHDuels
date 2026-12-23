@@ -1,14 +1,17 @@
-# Défi ou acceptation refusé (config.yml, liste refus), envoyé aux deux joueurs. {player} = le joueur concerné
-refus-en-combat: '&7&l« &6&lSH &8&l» &7Duel impossible pour le moment : &6{player} &7est en combat.'
-refus-mort: '&7&l« &6&lSH &8&l» &7Duel impossible pour le moment : &6{player} &7est mort.'
+# Défi, acceptation ou duel en attente refusé (config.yml, liste refus), envoyé aux deux joueurs. {player} = le joueur concerné
+refus-en-combat: '&7&l« &6&lSH &8&l» &7Duel impossible : &6{player} &7est en combat.'
+refus-mort: '&7&l« &6&lSH &8&l» &7Duel impossible : &6{player} &7est mort.'
+refus-mini-jeu: '&7&l« &6&lSH &8&l» &7Duel impossible : &6{player} &7est dans un jeu.'
+# Équipement prêté demandé alors que l'inventaire du joueur ne peut pas être mis de côté (pages en cours de chargement, mode créatif)
+refus-inventaire: "&7&l« &6&lSH &8&l» &7Duel impossible : l'inventaire de &6{player}\n&7ne peut pas être mis de côté."
 duel-already-in-progress: '&8&l« &c&lSH &8&l» &7Un duel est déjà en cours!'
 duel-start: '&8&l« &e&lSH &8&l» &7Début du duel, que le meilleur gagne !'
 you-won: '&8&l« &aVous avez gagné &8&l»'
 you-lost: '&8&l« &cVous avez perdu &8&l»'
 time-out: '&8&l« &cTemps écoulé &8&l»'
 duel-sent: '&8&l« &a&lSH &8&l» &7Duel proposé à &a{player} &7!'
-duel-received: '[{"text":"&8&l« &e&lSH &8&l» &e{player} &fvous a défié en duel !\n&7&o(( Cliquez sur ce message pour accepter ))","clickEvent":{"action":"run_command","value":"/duel {player}"}}]'
-# duel-received: '&8&l« &e&lSH &8&l» &e{player} &7vous a défié en duel !'
+# Défi reçu : un clic n'importe où sur le message l'accepte. {player} = celui qui défie, {equipement} et {garantie} : voir equipement
+duel-received: "&7&l« &e&lSH &8&l» &e{player} &7vous défie en duel !\n&7Équipement : {equipement}\n{garantie}\n&7&o(( &e&oCliquez ici pour accepter &7&o))"
 duel-expired: '&8&l« &c&lSH &8&l» &cLa demande de duel a expiré!'
 pos1-set: '&aPosition 1 de l''arène définie!'
 pos2-set: '&aPosition 2 de l''arène définie!'
@@ -19,7 +22,7 @@ no-permission: '&8&l« &c&lSH &8&l» &cVous n''avez pas la permission!'
 player-not-found: '&8&l« &c&lSH &8&l» &cJoueur non trouvé!'
 duel-self: '&8&l« &c&lSH &8&l» &cVous ne pouvez pas vous défier vous-même!'
 duel-win-broadcast: "&8&l« &e&lSH &8&l» &e{winner} &7a gagné son duel contre &e{loser} &7!"
-# Victoire par forfait, annoncée à tout le serveur. {winner}, {loser} (forfeit-absent-loser quand le perdant est parti)
+# Victoire par forfait, annoncée autour du gagnant. {winner}, {loser} (forfeit-absent-loser quand le perdant est parti)
 duel-win-forfeit-broadcast: "&8&l« &e&lSH &8&l» &e{winner} &7a gagné son duel par forfait!"
 forfeit-absent-loser: "adversaire déconnecté"
 # Duel interrompu par l'arrêt du serveur ou du plugin
@@ -29,6 +32,8 @@ error:
   arena-pos1-invalid: "&cL'arène de duel (pos1) n'est pas correctement configurée. Contactez un administrateur."
   arena-pos2-invalid: "&cL'arène de duel (pos2) n'est pas correctement configurée. Contactez un administrateur."
 duel-world-change: "&8&l« &c&lSH &8&l» &cChangement de monde détecté&7, duel annulé"
+# L'un des deux n'a pas pu être emmené dans l'arène
+duel-teleport-denied: '&7&l« &c&lSH &8&l» &7Départ pour l''arène &crefusé&7, duel annulé.'
 duel-already-sent: "&8&l« &c&lSH &8&l» &cVous avez déjà une demande de duel en cours. Veuillez attendre qu'elle expire ou soit acceptée avant d'en envoyer une autre."
 duel-actionbar-message: "&eDuel &f&l» &7{time} secondes"
 # Commande hors de allowed-commands (config.yml) tapée pendant un duel
@@ -38,7 +43,63 @@ countdown:
   2: "&8&l»  &e2  &8&l«"
   1: "&8&l» &c1 &8&l«"
 
-# Administration (/shduels). Variables : {sous-commandes}, {fichier}, {erreur}, {etat}, {joueurs}, {point}, {position}
+# Équipement d'un duel dans le défi reçu : {equipement} et {garantie}. mien : chacun se bat avec ses objets ; prete : équipement de
+# config.yml, {nom} = son nom. garantie : ce que le joueur risque en perdant.
+equipement:
+  mien: '&echacun le sien'
+  prete: '&eprêté, « {nom} »'
+  garantie-mien: '&7Perdre ne coûte ni objet ni EXP, juste l''usure du combat.'
+  garantie-prete: '&7Votre inventaire est mis de côté, puis rendu tel quel.'
+
+# Fenêtre de /duel <joueur> : choix de l'équipement. {player} = le joueur défié, {nom} = nom d'un équipement prêté. Dans texte, une
+# ligne vide sépare deux paragraphes. mien-aide et prete-aide se lisent au survol des boutons (170 pixels de large au plus),
+# prete-ligne précède chaque objet de l'équipement.
+fenetre:
+  texte: "&7&l« &e&lSkyHand &8&l»\n&fDéfier &e{player} &fen duel\n\n&7Avec quel équipement ?"
+  mien: '&aChacun son équipement'
+  mien-aide: "&7Chacun se bat avec ses objets.\n&7Perdre ne coûte ni objet ni EXP."
+  prete: '&eÉquipement prêté : {nom}'
+  prete-aide: "&7Le même pour les deux joueurs.\n&7Votre inventaire vous est rendu."
+  prete-ligne: '&8 • &7'
+  annuler: '&7Annuler'
+# Le même choix dans le chat, pour un client qui n'affiche pas les fenêtres. {choix} = texte du bouton
+choix-chat:
+  titre: '&7&l« &e&lSH &8&l» &7Défier &e{player}&7 : cliquez sur l''équipement.'
+  ligne: '&8 • {choix}'
+
+# File d'attente de l'arène. {player} = l'adversaire (ou le joueur qui annule), {place} = place dans la file, {secondes}
+file:
+  ajoute: "&7&l« &e&lSH &8&l» &7Duel contre &e{player} &7accepté !\n&7L'arène est prise : vous êtes &en°{place} &7dans la file.\n&e[/duel] &7pour en sortir."
+  place: '&7&l« &e&lSH &8&l» &7Duel contre &e{player} &7: &en°{place} &7dans la file.'
+  bientot: "&7&l« &e&lSH &8&l» &7Duel contre &e{player} &7dans &e{secondes} secondes&7.\n&e[/duel] &7pour l'annuler."
+  bientot-titre: '&8&l« &eDuel contre {player} &8&l»'
+  pleine: '&7&l« &c&lSH &8&l» &7La file des duels est &cpleine&7, réessayez plus tard.'
+  quittee: '&7&l« &e&lSH &8&l» &7Duel contre &e{player} &7annulé.'
+  quittee-par: '&7&l« &6&lSH &8&l» &6{player} &7a quitté la file, duel annulé.'
+  parti: '&7&l« &6&lSH &8&l» &6{player} &7s''est déconnecté, duel annulé.'
+  autre-defi: "&7&l« &6&lSH &8&l» &6{player} &7a accepté un autre défi :\n&7votre duel est annulé."
+  annule-soi: '&7&l« &e&lSH &8&l» &7Duel en attente contre &e{player} &7annulé.'
+  annule: '&7&l« &6&lSH &8&l» &7Duel contre &6{player} &7retiré de la file.'
+  trop-long: "&7&l« &6&lSH &8&l» &7L'arène est restée prise trop longtemps :\n&7votre duel contre &6{player} &7est annulé."
+
+# Bouton envoyé à chacun après son retour. {player} = l'adversaire, {equipement} = l'équipement du duel. aide : au survol
+revanche:
+  proposer: '&8 • &7Duel contre &e{player} &7terminé. &e&l[Revanche]'
+  aide: "&7Proposer une revanche à &e{player}\n&7Équipement : {equipement}"
+  finie: '&7&l« &c&lSH &8&l» &7Cette revanche n''est &cplus possible&7.'
+
+# Duel à équipement prêté. {nom} = nom de l'équipement
+pret:
+  # Description des objets prêtés (vide : aucune)
+  mention: '&8Prêté pour ce duel'
+  depart: "&7&l« &e&lSH &8&l» &7Équipement &e{nom} &7prêté.\n&7Votre inventaire est &emis de côté &7jusqu'à la fin du duel."
+  recu: '&7&l« &e&lSH &8&l» &eObjet reçu&7 : il vous sera donné à la fin du duel.'
+  rendu: '&7&l« &a&lSH &8&l» &7Votre inventaire vous est &arendu&7.'
+  rendu-et-recus: "&7&l« &a&lSH &8&l» &7Votre inventaire vous est &arendu&7,\n&7avec les objets reçus pendant le duel."
+  impossible: "&7&l« &c&lSH &8&l» &7Équipement impossible à prêter, duel &cannulé&7.\n&7Votre inventaire n'a pas bougé."
+  menu-refuse: '&7&l« &c&lSH &8&l» &7Aucun menu ne s''ouvre avec un &céquipement prêté&7.'
+
+# Administration (/shduels). Variables : {sous-commandes}, {fichier}, {erreur}, {etat}, {joueurs}, {duels}, {point}, {position}
 usage-liste: '&7&l« &c&lSH &8&l» &cUtilisation&7 : &c/shduels &7<{sous-commandes}>'
 end-aucun: '&7&l« &c&lSH &8&l» &cAucun duel&7 n''est en cours.'
 reload-ok: '&7&l« &a&lSH &8&l» &7Configuration &arechargée&7.'
@@ -46,6 +107,7 @@ reload-erreur: '&7&l« &c&lSH &8&l» &cRechargement refusé&7 : &c{fichier}&7 es
 status-titre: '&7&l« &e&lSH &8&l» &7Duels'
 status-etat: '&7• État du duel : &e{etat}'
 status-joueurs: '&7• Duellistes : &e{joueurs}'
+status-file: '&7• File d''attente : &e{duels}'
 status-arene: '&7• Arène {point} : &e{position}'
 arene-invalide: '&cintrouvable ou monde non chargé'
 etat-aucun: 'aucun duel'
