@@ -731,22 +731,9 @@ public class DuelManager implements Listener {
                 plugin.getLogger().info("[Duel] Position restaurée depuis temp_data.yml pour " + player.getName());
             }
         }
-        Location restoreLocation = data == null ? null : data.lieu();
         player.eject();
+        ramener(player, data);
 
-        if (restoreLocation != null) {
-            player.teleport(restoreLocation);
-        } else {
-            World mainWorld = Bukkit.getWorlds().get(0);
-            if (mainWorld != null) {
-                player.teleport(mainWorld.getSpawnLocation());
-                plugin.getLogger().warning("[Duel] Impossible de restaurer la position de " + player.getName() + ", téléporté au spawn du monde principal.");
-            } else {
-                plugin.getLogger().severe("[Duel] IMPOSSIBLE de restaurer " + player.getName() + ", aucun monde principal trouvé pour le spawn.");
-            }
-        }
-
-        libererSaut(player);
         if (!equipement.equals(Defis.MIEN)) {
             // Les effets des objets prêtés (pommes dorées) restent dans l'arène
             retirerEffets(player, false);

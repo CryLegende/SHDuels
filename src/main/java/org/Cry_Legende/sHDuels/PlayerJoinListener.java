@@ -44,7 +44,7 @@ public class PlayerJoinListener implements Listener {
                 return; // Reparti : sa position l'attend encore
             }
             if (avant != null) {
-                player.teleport(avant.lieu());
+                duels.ramener(player, avant);
             }
             // Effets du compte à rebours retirés, potions d'avant-duel rendues ; un effet sans fin appartient au plugin qui l'a posé
             DuelManager.libererSaut(player);
