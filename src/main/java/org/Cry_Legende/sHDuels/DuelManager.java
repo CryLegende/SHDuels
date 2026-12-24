@@ -356,7 +356,8 @@ public class DuelManager implements Listener {
             }
 
             if (duelState == DuelState.DUELING) {
-                if (damagedPlayer.isMarkedInvulnerable()) {
+                // Le duel se joue à deux : quelqu'un d'autre ne blesse pas un duelliste
+                if (damagedPlayer.isMarkedInvulnerable() || event.getDamageSource().getCausingEntity() instanceof Player auteur && !seBat(auteur)) {
                     event.setCancelled(true);
                     return;
                 }

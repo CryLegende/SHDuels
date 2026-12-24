@@ -20,6 +20,10 @@ Duels 1v1 sur invitation (/duel) dans une arène dédiée, avec son équipement 
 pour les deux. Le joueur défié accepte d'un clic, les deux partent pour l'arène, et retrouvent ensuite leur place, leurs potions
 et leur inventaire. Un seul duel à la fois : les suivants attendent dans une file. Après le combat, un bouton propose la revanche.
 
+Pendant le compte à rebours et les secondes qui suivent la fin, les deux joueurs sont cloués sur place et ne peuvent pas être blessés.
+Pendant le combat, un joueur de l'extérieur ne peut pas les blesser. Celui dont la place d'avant n'existe plus revient au spawn du monde
+principal.
+
 Utilisé sur : **Opale**.
 
 ## Dépendances
