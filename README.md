@@ -69,7 +69,8 @@ l'autre le sait, si l'un des deux part, accepte un autre défi, ou se trouve ref
 ## Équipement prêté
 
 Les modèles sont dans la section `equipements` de `config.yml` : armure, main secondaire et objets, écrits
-`nom_du_jeu [quantité] [enchantement:niveau ...]`. Les objets prêtés sont incassables et marqués : ils ne se jettent pas, ne se
+`nom_du_jeu [quantité] [enchantement:niveau ...]`. Le nom d'un modèle ne prend que des lettres minuscules sans accent, des chiffres, `-` et
+`_` ; un autre est laissé de côté avec un avertissement en console. Les objets prêtés sont incassables et marqués : ils ne se jettent pas, ne se
 rangent pas, et disparaissent hors d'un duel.
 
 L'inventaire de chacun est écrit dans `prets/<uuid>.yml` avant d'être vidé, et rendu tel quel à la fin du duel, au départ du

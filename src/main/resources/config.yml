@@ -100,8 +100,10 @@ scores:
 
 # Équipements prêtés : le même pour les deux joueurs, au choix dans la fenêtre de /duel. Pendant ce duel, l'inventaire de chacun est
 # mis de côté (dossier prets/) puis rendu tel quel, même après une déconnexion ou un arrêt brutal du serveur. Ce qu'un joueur reçoit
-# pendant le duel (vote, quête, clé) lui est donné à la fin. Section vide ({}) : les duels se font avec son propre équipement.
-# Par modèle, dans l'ordre de la fenêtre (le nom de la clé, en minuscules et sans espace, sert dans /duel <joueur> <modèle>) :
+# pendant le duel (vote, quête, clé) lui est donné à la fin. Pour ne prêter aucun équipement, écrire « equipements: {} » : les duels se
+# font alors avec son propre équipement.
+# Par modèle, dans l'ordre de la fenêtre. Le nom de la clé sert dans /duel <joueur> <modèle> : lettres minuscules sans accent, chiffres,
+# « - » et « _ », sans espace (« mien » est réservé) :
 #   nom                                    Nom affiché.
 #   casque, plastron, jambieres, bottes    Armure portée.
 #   main-secondaire                        Objet de la main secondaire.

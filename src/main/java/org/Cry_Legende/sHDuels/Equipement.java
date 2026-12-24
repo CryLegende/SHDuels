@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 /**
  * Équipement prêté aux deux joueurs d'un duel : un modèle de la section « equipements » de config.yml. Ses objets sont
@@ -29,6 +30,8 @@ import java.util.logging.Logger;
 record Equipement(String id, String nom, ItemStack[] armure, ItemStack seconde, List<ItemStack> objets) {
 
     private static final String[] ARMURE = {"casque", "plastron", "jambieres", "bottes"};
+    /** Ce que le bouton d'une fenêtre et la commande /duel acceptent. */
+    private static final Pattern ID = Pattern.compile("[a-z0-9._-]+");
     /** Première case de l'inventaire après la barre d'action, et nombre de cases. */
     private static final int APRES_BARRE = 9;
     private static final int CASES = 36;
@@ -45,6 +48,11 @@ record Equipement(String id, String nom, ItemStack[] armure, ItemStack seconde, 
                 continue;
             }
             String ou = "config.yml, equipements." + id;
+            if (!idValide(id)) {
+                log.warning(ou + " : ce nom ne marche pas dans /duel, équipement laissé de côté. Lettres minuscules sans accent, chiffres, « - » "
+                    + "et « _ », sans espace ; « " + Defis.MIEN + " » est réservé.");
+                continue;
+            }
             ItemStack[] armure = new ItemStack[ARMURE.length];
             for (int i = 0; i < ARMURE.length; i++) {
                 armure[i] = marquer(objet(s.getString(ARMURE[i]), log, ou + "." + ARMURE[i]), mention, marque);
@@ -60,6 +68,10 @@ record Equipement(String id, String nom, ItemStack[] armure, ItemStack seconde, 
             modeles.put(id, new Equipement(id, s.getString("nom", id), armure, seconde, List.copyOf(objets)));
         }
         return modeles;
+    }
+
+    static boolean idValide(String id) {
+        return ID.matcher(id).matches() && !id.equals(Defis.MIEN);
     }
 
     /** « diamond_sword sharpness:1 », « golden_apple 6 » : nom du jeu, puis quantité et enchantements. Null si vide ou inconnu. */
