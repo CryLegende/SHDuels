@@ -10,8 +10,9 @@ you-won: '&8&l« &aVous avez gagné &8&l»'
 you-lost: '&8&l« &cVous avez perdu &8&l»'
 time-out: '&8&l« &cTemps écoulé &8&l»'
 duel-sent: '&8&l« &a&lSH &8&l» &7Duel proposé à &a{player} &7!'
-# Défi reçu : un clic n'importe où sur le message l'accepte. {player} = celui qui défie, {equipement} et {garantie} : voir equipement
-duel-received: "&7&l« &e&lSH &8&l» &e{player} &7vous défie en duel !\n&7Équipement : {equipement}\n{garantie}\n&7&o(( &e&oCliquez ici pour accepter &7&o))"
+# Défi reçu : un clic n'importe où sur le message l'accepte. {player} = celui qui défie, {equipement} et {garantie} : voir equipement,
+# {score} : voir scores (seul sur sa ligne, retirée quand il n'y a pas de score)
+duel-received: "&7&l« &e&lSH &8&l» &e{player} &7vous défie en duel !\n&7Équipement : {equipement}\n&7Vos duels : &e{score}\n{garantie}\n&7&o(( &e&oCliquez ici pour accepter &7&o))"
 duel-expired: '&8&l« &c&lSH &8&l» &cLa demande de duel a expiré!'
 pos1-set: '&aPosition 1 de l''arène définie!'
 pos2-set: '&aPosition 2 de l''arène définie!'
@@ -21,7 +22,11 @@ duel-usage: '&8&l« &c&lSH &8&l» &cUtilisation: /duel <pseudo>'
 no-permission: '&8&l« &c&lSH &8&l» &cVous n''avez pas la permission!'
 player-not-found: '&8&l« &c&lSH &8&l» &cJoueur non trouvé!'
 duel-self: '&8&l« &c&lSH &8&l» &cVous ne pouvez pas vous défier vous-même!'
-duel-win-broadcast: "&8&l« &e&lSH &8&l» &e{winner} &7a gagné son duel contre &e{loser} &7!"
+# Victoire, annoncée autour du gagnant. {winner}, {loser}, {coeurs} = la vie qui restait au gagnant (« 4,5 cœurs »)
+duel-win-broadcast: "&7&l« &e&lSH &8&l» &e{winner} &7a battu &e{loser} &7en duel.\n&7Il lui restait &c{coeurs}&7."
+# Le mot de {coeurs}, au singulier puis au pluriel (à partir de 2)
+coeur: 'cœur'
+coeurs: 'cœurs'
 # Victoire par forfait, annoncée autour du gagnant. {winner}, {loser} (forfeit-absent-loser quand le perdant est parti)
 duel-win-forfeit-broadcast: "&8&l« &e&lSH &8&l» &e{winner} &7a gagné son duel par forfait!"
 forfeit-absent-loser: "adversaire déconnecté"
@@ -50,6 +55,15 @@ equipement:
   prete: '&eprêté, « {nom} »'
   garantie-mien: '&7Perdre ne coûte ni objet ni EXP, juste l''usure du combat.'
   garantie-prete: '&7Votre inventaire est mis de côté, puis rendu tel quel.'
+
+# Victoires entre deux joueurs, écrites pour celui qui lit : {score} du défi reçu et du bouton Revanche, absent tant qu'aucun des deux
+# n'a battu l'autre. {moi} et {autre} = victoires de chacun, {player} = l'autre joueur, {victoires} = le mot accordé avec le premier nombre
+scores:
+  devant: '{moi} {victoires} à {autre} pour vous'
+  derriere: '{autre} {victoires} à {moi} pour {player}'
+  egalite: '{moi} {victoires} partout'
+  victoire: 'victoire'
+  victoires: 'victoires'
 
 # Fenêtre de /duel <joueur> : choix de l'équipement. {player} = le joueur défié, {nom} = nom d'un équipement prêté. Dans texte, une
 # ligne vide sépare deux paragraphes. mien-aide et prete-aide se lisent au survol des boutons (170 pixels de large au plus),
@@ -82,9 +96,10 @@ file:
   annule: '&7&l« &6&lSH &8&l» &7Duel contre &6{player} &7retiré de la file.'
   trop-long: "&7&l« &6&lSH &8&l» &7L'arène est restée prise trop longtemps :\n&7votre duel contre &6{player} &7est annulé."
 
-# Bouton envoyé à chacun après son retour. {player} = l'adversaire, {equipement} = l'équipement du duel. aide : au survol
+# Bouton envoyé à chacun après son retour. {player} = l'adversaire, {score} : voir scores (seul sur sa ligne, retirée quand il n'y a pas
+# de score), {equipement} = l'équipement du duel. aide : au survol
 revanche:
-  proposer: '&8 • &7Duel contre &e{player} &7terminé. &e&l[Revanche]'
+  proposer: "&8 • &7Vos duels : &e{score}\n&8 • &7Duel contre &e{player} &7terminé. &e&l[Revanche]"
   aide: "&7Proposer une revanche à &e{player}\n&7Équipement : {equipement}"
   finie: '&7&l« &c&lSH &8&l» &7Cette revanche n''est &cplus possible&7.'
 

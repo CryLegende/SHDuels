@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
  * Les défis entre joueurs : envoyés, acceptés, en attente de l'arène, et la revanche proposée après un duel. Sur le fil principal
@@ -123,7 +124,7 @@ final class Defis implements Listener {
         Invitation envoyee = new Invitation(cible.getUniqueId(), equipement);
         invitations.put(joueur.getUniqueId(), envoyee);
         joueur.sendMessage(plugin.texte("duel-sent").replace("{player}", cible.getName()));
-        cible.sendMessage(defiRecu(joueur.getName(), equipement));
+        cible.sendMessage(defiRecu(joueur, cible, equipement));
         // Appel : seul le joueur invité l'entend
         jouer(cible, "invite-sound", "BLOCK_NOTE_BLOCK_PLING 0.6 1.5", 0.6f, 1.5f);
 
@@ -136,9 +137,10 @@ final class Defis implements Listener {
     }
 
     /** Le défi reçu, cliquable en entier. Un texte de messages.yml écrit en JSON garde le clic qu'il décrit. */
-    private Component defiRecu(String nom, String equipement) {
+    private Component defiRecu(Player auteur, Player cible, String equipement) {
         boolean mien = equipement.equals(MIEN);
-        String texte = plugin.texte("duel-received")
+        String nom = auteur.getName();
+        String texte = avecScore(plugin.texte("duel-received"), score(cible, auteur))
             .replace("{player}", nom)
             .replace("{equipement}", nomEquipement(equipement))
             .replace("{garantie}", plugin.texte(mien ? "equipement.garantie-mien" : "equipement.garantie-prete"));
@@ -146,6 +148,25 @@ final class Defis implements Listener {
             return JSONComponentSerializer.json().deserialize(texte);
         }
         return Couleurs.composant(texte).clickEvent(ClickEvent.runCommand("/duel " + nom));
+    }
+
+    /** Le score entre deux joueurs, écrit pour le premier ; vide tant qu'aucun des deux n'a battu l'autre. */
+    private String score(Player lecteur, Player autre) {
+        Scores.Score score = plugin.scores().entre(lecteur.getUniqueId(), autre.getUniqueId());
+        if (score == null) {
+            return "";
+        }
+        int ecart = score.moi() - score.autre();
+        return plugin.texte(ecart > 0 ? "scores.devant" : ecart < 0 ? "scores.derriere" : "scores.egalite")
+            .replace("{victoires}", plugin.texte(Math.max(score.moi(), score.autre()) > 1 ? "scores.victoires" : "scores.victoire"))
+            .replace("{moi}", String.valueOf(score.moi())).replace("{autre}", String.valueOf(score.autre()))
+            .replace("{player}", autre.getName());
+    }
+
+    /** Le texte avec son {score} ; sans score, la ligne qui le portait disparaît. */
+    static String avecScore(String texte, String score) {
+        return texte.lines().filter(ligne -> !score.isEmpty() || !ligne.contains("{score}")).collect(Collectors.joining("\n"))
+            .replace("{score}", score);
     }
 
     private String nomEquipement(String equipement) {
@@ -324,7 +345,8 @@ final class Defis implements Listener {
 
     private void proposer(Player joueur, Player adversaire, String equipement, long fin) {
         revanches.put(joueur.getUniqueId(), new Revanche(adversaire.getUniqueId(), equipement, fin));
-        joueur.sendMessage(Couleurs.composant(plugin.texte("revanche.proposer").replace("{player}", adversaire.getName()))
+        String texte = avecScore(plugin.texte("revanche.proposer"), score(joueur, adversaire));
+        joueur.sendMessage(Couleurs.composant(texte.replace("{player}", adversaire.getName()))
             .hoverEvent(Couleurs.composant(plugin.texte("revanche.aide").replace("{player}", adversaire.getName())
                 .replace("{equipement}", nomEquipement(equipement))))
             .clickEvent(ClickEvent.runCommand("/duel " + REVANCHE)));

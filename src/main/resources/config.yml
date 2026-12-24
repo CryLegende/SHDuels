@@ -25,7 +25,8 @@
 #   shduels.admin.status   /shduels status (par défaut : op).
 #
 # Les messages sont dans messages.yml. Les positions et les potions d'avant-duel sont gardées dans temp_data.yml le temps du duel :
-# un joueur déconnecté pendant le duel y est replacé à sa reconnexion.
+# un joueur déconnecté pendant le duel y est replacé à sa reconnexion. Les victoires entre deux joueurs sont dans scores.yml.
+# Pendant un duel, du compte à rebours au retour, les deux joueurs portent la métadonnée « shduels.active », que d'autres plugins lisent.
 # Les positions arena.pos1 et arena.pos2 sont écrites par /shduels pos1 et pos2 : ne pas les éditer à la main.
 
 duel-invitation-expiry: 30 # secondes
@@ -86,6 +87,11 @@ file:
 
 # Bouton « Revanche » envoyé à chacun après son retour : valable ce nombre de secondes, avec le même équipement. 0 : pas de bouton.
 revanche-secondes: 120
+
+# Victoires entre deux joueurs, forfaits compris, écrites dans un défi reçu et avec le bouton Revanche.
+scores:
+  # Deux joueurs sans duel gagné depuis ce nombre de jours repartent de zéro. 0 : jamais.
+  oubli-jours: 365
 
 # Équipements prêtés : le même pour les deux joueurs, au choix dans la fenêtre de /duel. Pendant ce duel, l'inventaire de chacun est
 # mis de côté (dossier prets/) puis rendu tel quel, même après une déconnexion ou un arrêt brutal du serveur. Ce qu'un joueur reçoit

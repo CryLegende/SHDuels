@@ -76,6 +76,20 @@ qu'un joueur reçoit pendant le duel (vote, quête, clé) est ajouté au fichier
 Avec son propre équipement, perdre ne coûte ni objet ni EXP : la mort est annulée, rien ne se jette, un trident resté dans l'arène
 revient à son propriétaire. Il reste l'usure du combat.
 
+## Score entre deux joueurs
+
+Chaque duel qui a un gagnant, forfait compris, compte pour la paire de joueurs. Le défi reçu et le message de la revanche donnent ce score
+du point de vue de celui qui lit : « Vos duels : 3 victoires à 1 pour vous ». Tant qu'aucun des deux n'a battu l'autre, la ligne n'existe
+pas. Les victoires sont dans `scores.yml`, écrit hors du fil principal ; deux joueurs sans duel gagné depuis `scores.oubli-jours` jours
+repartent de zéro.
+
+L'annonce d'une victoire dit aussi combien de cœurs il restait au gagnant ; celle d'un forfait ne le dit pas.
+
+## Pour les autres plugins
+
+Du compte à rebours à leur retour, les deux joueurs portent la métadonnée `shduels.active` : `player.hasMetadata("shduels.active")` dit
+qu'un joueur est en duel, sans dépendance. Elle est retirée dans tous les cas : fin, forfait, départ, arrêt ou rechargement du plugin.
+
 ## Refus
 
 Un défi, son acceptation et le départ d'un duel qui attendait sont refusés si l'un des deux joueurs est mort, si un placeholder de
@@ -90,7 +104,8 @@ Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'
 <pre>
 plugins/SHDuels/
 ├── <a href="src/main/resources/config.yml">config.yml</a>
-└── <a href="src/main/resources/messages.yml">messages.yml</a>
+├── <a href="src/main/resources/messages.yml">messages.yml</a>
+└── scores.yml <i>(victoires entre deux joueurs, écrit par le plugin)</i>
 </pre>
 
 ## Compilation

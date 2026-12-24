@@ -13,6 +13,7 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.meta.FireworkMeta;
+import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -30,6 +31,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
 public class DuelManager implements Listener {
+
+    /**
+     * Métadonnée posée sur les deux duellistes, du compte à rebours à leur retour : les autres plugins y lisent qu'un joueur est en duel.
+     * Le serveur la garde d'une connexion à l'autre : elle est retirée aussi au départ du joueur.
+     */
+    static final String EN_DUEL = "shduels.active";
 
     /** Amplificateur de saut qui cloue au sol pendant le compte à rebours et la fin du duel. */
     private static final int SAUT_BLOQUE = 128;
@@ -169,8 +176,10 @@ public class DuelManager implements Listener {
             p2.sendMessage(depart);
         }
 
-        preparePlayerForDuel(p1, prete != null);
-        preparePlayerForDuel(p2, prete != null);
+        for (Player p : List.of(p1, p2)) {
+            p.setMetadata(EN_DUEL, new FixedMetadataValue(plugin, true));
+            preparePlayerForDuel(p, prete != null);
+        }
 
         if (!teleportToArena(p1, p2)) {
             plugin.getLogger().warning("[Duel] Téléportation vers l'arène refusée par un autre plugin, duel annulé.");
@@ -553,6 +562,11 @@ public class DuelManager implements Listener {
             previousState = duelState;
             duelState = DuelState.END;
         }
+        // Lue avant toute remise en état : c'est ce qui restait au gagnant à la fin du combat
+        double vie = winner == null ? 0 : winner.getHealth();
+        if (winner != null && loser != null) {
+            plugin.compterVictoire(winner.getUniqueId(), loser.getUniqueId());
+        }
         // Fini au combat, à la mort de l'un ou au bout du temps (temps écoulé : titre déjà affiché) ; pas après un départ
         revanche = previousState == DuelState.DUELING && leaving == null;
         plugin.getLogger().info("[Duel] endDuel appelé. Précédent état: " + previousState + ". Gagnant: " + (winner != null ? winner.getName() : "Aucun") + ", Perdant: " + (loser != null ? loser.getName() : "Aucun"));
@@ -601,7 +615,8 @@ public class DuelManager implements Listener {
             boolean forfeit = loser == null || loser == leaving || !loser.isOnline();
             annoncerAutour(winner, plugin.texte(forfeit ? "duel-win-forfeit-broadcast" : "duel-win-broadcast")
                 .replace("{winner}", winner.getName())
-                .replace("{loser}", loser != null ? loser.getName() : plugin.texte("forfeit-absent-loser")));
+                .replace("{loser}", loser != null ? loser.getName() : plugin.texte("forfeit-absent-loser"))
+                .replace("{coeurs}", Coeurs.ecrire(vie, plugin.texte("coeur"), plugin.texte("coeurs"))));
         }
 
         long teleportDelayTicks = plugin.getConfig().getLong("duel-end-teleport-delay-ticks", 60L);
@@ -651,6 +666,7 @@ public class DuelManager implements Listener {
      * (temp_data.yml).
      */
     private void renvoyer(Player player) {
+        player.removeMetadata(EN_DUEL, plugin);
         essayer(player, () -> {
             if (vestiaire.porte(player)) {
                 vestiaire.remettre(player);
@@ -765,6 +781,7 @@ public class DuelManager implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player disconnectedPlayer = event.getPlayer();
+        disconnectedPlayer.removeMetadata(EN_DUEL, plugin);
         // Inventaire rendu d'abord, à tout moment du duel : le serveur enregistre le joueur juste après cet évènement
         if (seBat(disconnectedPlayer) && !vestiaire.porte(disconnectedPlayer)) {
             vestiaire.reprendre(disconnectedPlayer, arenaWorld());

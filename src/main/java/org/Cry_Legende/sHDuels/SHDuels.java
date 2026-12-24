@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,7 @@ public class SHDuels extends JavaPlugin {
     private DuelManager duelManager;
     private AdminCommand admin;
     private Vestiaire vestiaire;
+    private Scores scores;
     private Defis defis;
     private DialogBlindness aveuglement;
     private volatile Map<String, Equipement> equipements = Map.of();
@@ -58,6 +60,8 @@ public class SHDuels extends JavaPlugin {
         Pages pages = getServer().getPluginManager().isPluginEnabled("SHInventoryPages") ? LienPages.ouvrir() : Pages.AUCUNE;
         vestiaire = new Vestiaire(this, pages);
         lireEquipements();
+        scores = new Scores(new File(getDataFolder(), "scores.yml"), getLogger());
+        scores.lire();
         duelManager = new DuelManager(this, vestiaire);
         // Enregistre DuelManager UNE SEULE FOIS
         getServer().getPluginManager().registerEvents(duelManager, this);
@@ -95,6 +99,22 @@ public class SHDuels extends JavaPlugin {
 
     Defis defis() {
         return defis;
+    }
+
+    /** Victoires entre deux joueurs. */
+    Scores scores() {
+        return scores;
+    }
+
+    /** Un duel a un gagnant : le score de cette paire change, et s'écrit hors du fil principal. */
+    void compterVictoire(UUID gagnant, UUID perdant) {
+        scores.victoire(gagnant, perdant, LocalDate.now());
+        getServer().getAsyncScheduler().runNow(this, t -> ecrireScores());
+    }
+
+    private void ecrireScores() {
+        int jours = getConfig().getInt("scores.oubli-jours", 365);
+        scores.ecrire(jours > 0 ? LocalDate.now().minusDays(jours) : null);
     }
 
     /** Relit les équipements prêtés et les objets d'interface. Sans section « equipements » sur le serveur, celle du jar. */
@@ -184,6 +204,9 @@ public class SHDuels extends JavaPlugin {
         // Logique pour terminer proprement les duels en cours si nécessaire
         if (duelManager != null) {
             duelManager.forceEndAllDuels(); // Ajoute cette méthode à DuelManager
+        }
+        if (scores != null) {
+            ecrireScores();
         }
         if (aveuglement != null) {
             aveuglement.shutdown();
