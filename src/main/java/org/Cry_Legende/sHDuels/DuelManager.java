@@ -2,6 +2,8 @@ package org.Cry_Legende.sHDuels;
 
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -39,8 +41,7 @@ public class DuelManager implements Listener {
      */
     static final String EN_DUEL = "shduels.active";
 
-    /** Amplificateur de saut qui cloue au sol pendant le compte à rebours et la fin du duel. */
-    private static final int SAUT_BLOQUE = 128;
+    static final float VITESSE_NORMALE = 0.2f;
 
     private final SHDuels plugin;
     private final Vestiaire vestiaire;
@@ -210,7 +211,6 @@ public class DuelManager implements Listener {
         player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
         player.setFireTicks(0);
         setInvincibility(player, true);
-        setMovementAndJump(player, 0f, false);
     }
 
     /**
@@ -233,25 +233,23 @@ public class DuelManager implements Listener {
         player.setAbsorptionAmount(Math.min(player.getAbsorptionAmount(), Math.max(absorption, data.absorption())));
     }
 
-    private void setMovementAndJump(Player player, float walkSpeed, boolean canJump) {
+    /**
+     * Cloue un joueur sur place : ni marche, ni saut. Un plugin qui règle la vitesse d'une zone (l'arène en est une) la remet à l'arrivée :
+     * à refaire après chaque téléportation.
+     */
+    private void figer(Player player) {
         if (player == null || !player.isOnline()) return;
-        player.setWalkSpeed(walkSpeed);
-        if (!canJump) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, Integer.MAX_VALUE, SAUT_BLOQUE, false, false, false));
-        } else {
-            libererSaut(player);
-        }
+        player.setWalkSpeed(0f);
+        AttributeInstance saut = player.getAttribute(Attribute.JUMP_STRENGTH);
+        saut.removeModifier(sautBloque);
+        // Temporaire : le serveur ne l'enregistre pas avec le joueur
+        saut.addTransientModifier(new AttributeModifier(sautBloque, -1, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
     }
 
-    /** Retire le blocage du saut ; un bonus de saut qu'il recouvrait (enchantement, potion) revient. */
-    static void libererSaut(Player player) {
-        PotionEffect saut = player.getPotionEffect(PotionEffectType.JUMP_BOOST);
-        if (saut != null && saut.getAmplifier() == SAUT_BLOQUE) {
-            player.removePotionEffect(PotionEffectType.JUMP_BOOST);
-            if (saut.getHiddenPotionEffect() != null) {
-                player.addPotionEffect(saut.getHiddenPotionEffect());
-            }
-        }
+    private void liberer(Player player) {
+        if (player == null || !player.isOnline()) return;
+        player.setWalkSpeed(VITESSE_NORMALE);
+        player.getAttribute(Attribute.JUMP_STRENGTH).removeModifier(sautBloque);
     }
 
     public void setInvincibility(Player player, boolean invincible) {
@@ -393,6 +391,8 @@ public class DuelManager implements Listener {
     }
 
     private void prepareCountdown() {
+        figer(player1);
+        figer(player2);
         new BukkitRunnable() {
             int countdown = plugin.getConfig().getInt("countdown-duration", 5);
 
@@ -407,7 +407,7 @@ public class DuelManager implements Listener {
                     return;
                 }
 
-                if (countdown == 0) {
+                if (countdown <= 0) {
                     duelState = DuelState.DUELING;
                     plugin.getLogger().info("[Duel] Countdown terminé. État: DUELING.");
                     dire(player1, "duel-start");
@@ -416,8 +416,8 @@ public class DuelManager implements Listener {
                     setInvincibility(player1, false);
                     setInvincibility(player2, false);
 
-                    setMovementAndJump(player1, 0.2f, true);
-                    setMovementAndJump(player2, 0.2f, true);
+                    liberer(player1);
+                    liberer(player2);
 
                     Son startSound = son("start-sound", "BLOCK_NOTE_BLOCK_PLING 0.6 2", 0.6f, 2.0f);
                     if (startSound != null) {
@@ -442,7 +442,10 @@ public class DuelManager implements Listener {
 
                     this.cancel();
                     return;
-                } else if (countdown <= 3) {
+                }
+                figer(player1);
+                figer(player2);
+                if (countdown <= 3) {
                     String countdownMessage = plugin.texte("countdown." + countdown);
 
                     if (player1.isOnline()) titre(player1, countdownMessage, 5, 10, 5);
@@ -456,7 +459,8 @@ public class DuelManager implements Listener {
                 }
                 countdown--;
             }
-        }.runTaskTimer(plugin, 0L, 20L);
+            // Deux ticks : la vitesse de la zone d'arrivée vient d'être remise
+        }.runTaskTimer(plugin, 2L, 20L);
     }
 
     @EventHandler
@@ -568,7 +572,7 @@ public class DuelManager implements Listener {
         if (winner != null && winner != leaving && winner.isOnline()) {
             titre(winner, plugin.texte("you-won"), 10, 40, 10);
             setInvincibility(winner, true);
-            setMovementAndJump(winner, 0f, false);
+            figer(winner);
 
             try {
                 Firework firework = winner.getWorld().spawn(winner.getLocation().add(0, 1, 0), Firework.class);
@@ -589,7 +593,7 @@ public class DuelManager implements Listener {
         if (loser != null && loser != leaving && loser.isOnline()) {
             titre(loser, plugin.texte("you-lost"), 10, 40, 10);
             setInvincibility(loser, true);
-            setMovementAndJump(loser, 0f, false);
+            figer(loser);
 
             Son loseSound = son("lose-sound", "BLOCK_NOTE_BLOCK_BASS 0.35 0.6", 0.35f, 0.6f);
             if (loseSound != null) {
@@ -671,7 +675,7 @@ public class DuelManager implements Listener {
         }
         essayer(player, () -> {
             setInvincibility(player, false);
-            setMovementAndJump(player, 0.2f, true);
+            liberer(player);
         });
         essayer(player, () -> vestiaire.donner(player));
     }
@@ -750,7 +754,6 @@ public class DuelManager implements Listener {
         player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
         player.setFoodLevel(20);
         player.setFireTicks(0);
-        player.setWalkSpeed(0.2f);
 
         // Rendu : rien ne l'attend plus à sa prochaine connexion
         positions.oublier(playerUUID);
@@ -768,9 +771,13 @@ public class DuelManager implements Listener {
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player disconnectedPlayer = event.getPlayer();
         disconnectedPlayer.removeMetadata(EN_DUEL, plugin);
-        // Inventaire rendu d'abord, à tout moment du duel : le serveur enregistre le joueur juste après cet évènement
-        if (seBat(disconnectedPlayer) && !vestiaire.porte(disconnectedPlayer)) {
-            vestiaire.reprendre(disconnectedPlayer, arenaWorld());
+        // Tout est rendu d'abord, à tout moment du duel : le serveur enregistre le joueur juste après cet évènement
+        if (seBat(disconnectedPlayer)) {
+            liberer(disconnectedPlayer);
+            setInvincibility(disconnectedPlayer, false);
+            if (!vestiaire.porte(disconnectedPlayer)) {
+                vestiaire.reprendre(disconnectedPlayer, arenaWorld());
+            }
         }
         vestiaire.depart(disconnectedPlayer);
 

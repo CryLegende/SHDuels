@@ -46,8 +46,7 @@ public class PlayerJoinListener implements Listener {
             if (avant != null) {
                 duels.ramener(player, avant);
             }
-            // Effets du compte à rebours retirés, potions d'avant-duel rendues ; un effet sans fin appartient au plugin qui l'a posé
-            DuelManager.libererSaut(player);
+            // Potions d'avant-duel rendues ; un effet sans fin appartient au plugin qui l'a posé
             DuelManager.retirerEffets(player, false);
             if (avant != null) {
                 DuelManager.rendreEffets(player, avant);
@@ -55,8 +54,9 @@ public class PlayerJoinListener implements Listener {
             player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
             player.setFoodLevel(20);
             player.setFireTicks(0);
-            player.setWalkSpeed(0.2f); // Vitesse normale
-            player.setInvulnerable(false); // S'assurer qu'il n'est pas invulnérable
+            // Serveur coupé net pendant le compte à rebours : le joueur a pu être enregistré cloué sur place et invulnérable
+            player.setWalkSpeed(DuelManager.VITESSE_NORMALE);
+            player.setInvulnerable(false);
 
             plugin.getLogger().info(player.getName() + (avant != null ? " restauré à sa position d'avant-duel." : " remis en état après son duel."));
             positions.oublier(playerUUID);
