@@ -243,7 +243,7 @@ public final class DialogBlindness implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onClickStart(PlayerCustomClickEvent event) {
         Player player = clicker(event);
-        if (player != null && open.containsKey(player.getUniqueId())) {
+        if (player != null && (open.containsKey(player.getUniqueId()) || CLOSE_KEY.equals(event.getIdentifier()))) {
             clicks.put(player.getUniqueId(), System.currentTimeMillis());
         }
     }
@@ -261,7 +261,13 @@ public final class DialogBlindness implements Listener {
             return;
         }
         if (CLOSE_KEY.equals(event.getIdentifier())) {
+            // même quand un mouvement arrivé en retard a fait croire ce dialogue déjà fermé : à l'écran, il y est encore
             sync(() -> {
+                Long shown = player.getPersistentDataContainer().get(SHOWN, PersistentDataType.LONG);
+                if (shown != null && shown > clickAt) {
+                    // un autre dialogue s'est ouvert en réponse à ce clic : il reste
+                    return;
+                }
                 player.closeDialog();
                 closed(player);
             });

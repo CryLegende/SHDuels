@@ -128,9 +128,11 @@ final class Defis implements Listener {
         // Appel : seul le joueur invité l'entend
         jouer(cible, "invite-sound", "BLOCK_NOTE_BLOCK_PLING 0.6 1.5", 0.6f, 1.5f);
         // le dernier mot est {equipement} : il peut avoir des espaces
-        for (String commande : plugin.getConfig().getStringList("duel-invitation-commands")) {
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), commande.replace("{cible}", cible.getName()).replace("{player}", joueur.getName())
-                .replace("{equipement}", org.bukkit.ChatColor.stripColor(org.bukkit.ChatColor.translateAlternateColorCodes('&', nomEquipement(equipement)))));
+        List<String> commandes = plugin.getConfig().getStringList("duel-invitation-commands");
+        if (!commandes.isEmpty()) {
+            String nom = org.bukkit.ChatColor.stripColor(org.bukkit.ChatColor.translateAlternateColorCodes('&', nomEquipement(equipement)));
+            Bukkit.getScheduler().runTask(plugin, () -> commandes.forEach(commande -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
+                commande.replace("{cible}", cible.getName()).replace("{player}", joueur.getName()).replace("{equipement}", nom))));
         }
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -139,6 +141,21 @@ final class Defis implements Listener {
                 joueur.sendMessage(plugin.texte("duel-expired"));
             }
         }, plugin.getConfig().getLong("duel-invitation-expiry") * 20L);
+    }
+
+    /**
+     * Ceux dont ce joueur a un défi encore valable, « ;Tom;tom; » : encadrés, pour qu'un menu cherche « ;Tom; » sans trouver
+     * « Tomas », et aussi en minuscules. Vide sans défi.
+     */
+    String recusDe(UUID joueur) {
+        StringBuilder noms = new StringBuilder();
+        invitations.forEach((auteur, invitation) -> {
+            Player p = invitation.invite.equals(joueur) ? Bukkit.getPlayer(auteur) : null;
+            if (p != null) {
+                noms.append(noms.isEmpty() ? ";" : "").append(p.getName()).append(';').append(p.getName().toLowerCase(Locale.ROOT)).append(';');
+            }
+        });
+        return noms.toString();
     }
 
     /** Le défi reçu, cliquable en entier. Un texte de messages.yml écrit en JSON garde le clic qu'il décrit. */

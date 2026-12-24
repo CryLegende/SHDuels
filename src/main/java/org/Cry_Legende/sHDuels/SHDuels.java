@@ -69,6 +69,9 @@ public class SHDuels extends JavaPlugin {
         aveuglement = new DialogBlindness(this, getConfig().getBoolean("dialogues.aveugler", true));
         defis = new Defis(this, duelManager, aveuglement);
         pm.registerEvents(defis, this);
+        if (pm.isPluginEnabled("PlaceholderAPI")) {
+            new Variables(this).register();
+        }
         pm.registerEvents(new EcoutePret(this, duelManager, vestiaire, pages), this);
         CommandDuel duel = new CommandDuel(this, defis);
         getCommand("duel").setExecutor(duel);

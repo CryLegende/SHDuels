@@ -95,6 +95,8 @@ qu'un joueur est en duel, sans dépendance. Elle est retirée dans tous les cas 
 Le défi arrive dans le chat, avec ses boutons. `duel-invitation-commands` (`config.yml`) lance en plus des commandes de la console,
 pour ouvrir une fenêtre par exemple : `{cible}` celui qui reçoit, `{player}` celui qui défie, `{equipement}` l'équipement du duel.
 
+La variable `%shduels_defis_par%` (PlaceholderAPI) donne ceux dont le joueur a un défi encore valable, `;Tom;tom;Lea;lea;` (vide sans défi) : une fenêtre y cherche `;Tom;` avant de proposer d'accepter.
+
 ## Refus
 
 Un défi, son acceptation et le départ d'un duel qui attendait sont refusés si l'un des deux joueurs est mort, si un placeholder de
