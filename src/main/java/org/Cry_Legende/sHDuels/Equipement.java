@@ -2,6 +2,7 @@ package org.Cry_Legende.sHDuels;
 
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import net.kyori.adventure.text.Component;
+import org.Cry_Legende.socle.NomsJeu;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;

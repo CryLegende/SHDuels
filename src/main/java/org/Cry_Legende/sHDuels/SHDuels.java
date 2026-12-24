@@ -1,5 +1,7 @@
 package org.Cry_Legende.sHDuels;
 
+import org.Cry_Legende.socle.DialogBlindness;
+import org.Cry_Legende.socle.FichierConfig;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.command.PluginCommand;
