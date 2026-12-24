@@ -93,7 +93,11 @@ final class AdminCommand implements CommandExecutor, TabCompleter {
     }
 
     private void reload(CommandSender sender) {
-        answer(sender, plugin.reloadAll(), "reload-ok");
+        String error = plugin.reloadAll();
+        answer(sender, error, "reload-ok");
+        if (error == null) {
+            plugin.equipementsRefuses().forEach(nom -> sender.sendMessage(text("reload-equipement").replace("{nom}", nom)));
+        }
     }
 
     /** Le message de réussite, ou le fichier en cause (« fichier : erreur ») et ce qui ne va pas. */

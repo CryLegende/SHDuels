@@ -44,7 +44,7 @@ Aucune obligatoire. Facultatives :
 | `/shduels pos1` | — | Définit la position de départ 1 de l'arène à l'endroit où l'on se trouve. | `shduels.admin.pos1` |
 | `/shduels pos2` | — | Définit la position de départ 2 de l'arène. | `shduels.admin.pos2` |
 | `/shduels end` | — | Met fin au duel en cours (la console peut l'utiliser). | `shduels.admin.end` |
-| `/shduels reload` | — | Relit `config.yml` et `messages.yml`. En cas d'erreur YAML, l'ancienne configuration reste en place et le fichier fautif est indiqué. | `shduels.admin.reload` |
+| `/shduels reload` | — | Relit `config.yml` et `messages.yml`. En cas d'erreur YAML, l'ancienne configuration reste en place et le fichier fautif est indiqué. Un équipement prêté au nom refusé est nommé. | `shduels.admin.reload` |
 | `/shduels status` | — | Affiche l'état du duel, les duellistes, la file d'attente et les positions de l'arène. | `shduels.admin.status` |
 
 La forme `/duel admin <pos1|pos2|end|reload|status>` est aussi acceptée.
@@ -70,8 +70,8 @@ l'autre le sait, si l'un des deux part, accepte un autre défi, ou se trouve ref
 
 Les modèles sont dans la section `equipements` de `config.yml` : armure, main secondaire et objets, écrits
 `nom_du_jeu [quantité] [enchantement:niveau ...]`. Le nom d'un modèle ne prend que des lettres minuscules sans accent, des chiffres, `-` et
-`_` ; un autre est laissé de côté avec un avertissement en console. Les objets prêtés sont incassables et marqués : ils ne se jettent pas, ne se
-rangent pas, et disparaissent hors d'un duel.
+`_`, ni espace ni point ; un autre est laissé de côté, la console et `/shduels reload` le disent. Les objets prêtés sont incassables et
+marqués : ils ne se jettent pas, ne se rangent pas, et disparaissent hors d'un duel.
 
 L'inventaire de chacun est écrit dans `prets/<uuid>.yml` avant d'être vidé, et rendu tel quel à la fin du duel, au départ du
 joueur, à l'arrêt du serveur ou, après un arrêt brutal, à la connexion suivante. Le fichier n'est effacé que 30 secondes après le

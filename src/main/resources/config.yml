@@ -103,7 +103,7 @@ scores:
 # pendant le duel (vote, quête, clé) lui est donné à la fin. Pour ne prêter aucun équipement, écrire « equipements: {} » : les duels se
 # font alors avec son propre équipement.
 # Par modèle, dans l'ordre de la fenêtre. Le nom de la clé sert dans /duel <joueur> <modèle> : lettres minuscules sans accent, chiffres,
-# « - » et « _ », sans espace (« mien » est réservé) :
+# « - » et « _ », ni espace ni point (« mien » est réservé) :
 #   nom                                    Nom affiché.
 #   casque, plastron, jambieres, bottes    Armure portée.
 #   main-secondaire                        Objet de la main secondaire.

@@ -114,11 +114,13 @@ pret:
   impossible: "&7&l« &c&lSH &8&l» &7Équipement impossible à prêter, duel &cannulé&7.\n&7Votre inventaire n'a pas bougé."
   menu-refuse: '&7&l« &c&lSH &8&l» &7Aucun menu ne s''ouvre avec un &céquipement prêté&7.'
 
-# Administration (/shduels). Variables : {sous-commandes}, {fichier}, {erreur}, {etat}, {joueurs}, {duels}, {point}, {position}
+# Administration (/shduels). Variables : {sous-commandes}, {fichier}, {erreur}, {nom}, {etat}, {joueurs}, {duels}, {point}, {position}
 usage-liste: '&7&l« &c&lSH &8&l» &cUtilisation&7 : &c/shduels &7<{sous-commandes}>'
 end-aucun: '&7&l« &c&lSH &8&l» &cAucun duel&7 n''est en cours.'
 reload-ok: '&7&l« &a&lSH &8&l» &7Configuration &arechargée&7.'
 reload-erreur: '&7&l« &c&lSH &8&l» &cRechargement refusé&7 : &c{fichier}&7 est invalide, l''ancienne configuration reste en place. &c{erreur}'
+# Après reload-ok, pour chaque équipement prêté de config.yml dont le nom ne marche pas. {nom} = son nom
+reload-equipement: "&7&l« &6&lSH &8&l» &7Équipement &6{nom} &7laissé de côté : nom &6refusé&7.\n&7Ni majuscule, ni accent, ni espace, ni point dans son nom."
 status-titre: '&7&l« &e&lSH &8&l» &7Duels'
 status-etat: '&7• État du duel : &e{etat}'
 status-joueurs: '&7• Duellistes : &e{joueurs}'

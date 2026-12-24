@@ -18,6 +18,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -38,6 +40,7 @@ public class SHDuels extends JavaPlugin {
     /** Retire l'extension de PlaceholderAPI ; rien sans lui. */
     private Runnable retirerVariables = () -> { };
     private volatile Map<String, Equipement> equipements = Map.of();
+    private volatile List<String> equipementsRefuses = List.of();
 
     @Override
     public void onEnable() {
@@ -113,6 +116,11 @@ public class SHDuels extends JavaPlugin {
         return equipements;
     }
 
+    /** Équipements de config.yml laissés de côté à la dernière lecture : leur nom ne marche pas dans /duel. */
+    List<String> equipementsRefuses() {
+        return equipementsRefuses;
+    }
+
     Defis defis() {
         return defis;
     }
@@ -138,7 +146,9 @@ public class SHDuels extends JavaPlugin {
         FileConfiguration lue = getConfig();
         ConfigurationSection section = lue.isSet("equipements") || lue.getDefaults() == null
             ? lue.getConfigurationSection("equipements") : lue.getDefaults().getConfigurationSection("equipements");
-        equipements = Equipement.lire(section, texte("pret.mention"), vestiaire.marque(), getLogger());
+        List<String> refuses = new ArrayList<>();
+        equipements = Equipement.lire(section, texte("pret.mention"), vestiaire.marque(), getLogger(), refuses);
+        equipementsRefuses = List.copyOf(refuses);
         vestiaire.interfaces(lue.getStringList("objets-interface"));
     }
 

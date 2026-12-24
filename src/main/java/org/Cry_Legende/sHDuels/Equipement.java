@@ -31,13 +31,16 @@ record Equipement(String id, String nom, ItemStack[] armure, ItemStack seconde, 
 
     private static final String[] ARMURE = {"casque", "plastron", "jambieres", "bottes"};
     /** Ce que le bouton d'une fenêtre et la commande /duel acceptent. */
-    private static final Pattern ID = Pattern.compile("[a-z0-9._-]+");
+    private static final Pattern ID = Pattern.compile("[a-z0-9_-]+");
     /** Première case de l'inventaire après la barre d'action, et nombre de cases. */
     private static final int APRES_BARRE = 9;
     private static final int CASES = 36;
 
-    /** Les modèles de la section, dans l'ordre du fichier. Un objet mal écrit est laissé de côté et signalé en console. */
-    static Map<String, Equipement> lire(ConfigurationSection section, String mention, NamespacedKey marque, Logger log) {
+    /**
+     * Les modèles de la section, dans l'ordre du fichier. Un objet mal écrit est laissé de côté et signalé en console ; un modèle dont le nom
+     * ne marche pas dans /duel aussi, et son nom est ajouté à {@code refuses}.
+     */
+    static Map<String, Equipement> lire(ConfigurationSection section, String mention, NamespacedKey marque, Logger log, List<String> refuses) {
         Map<String, Equipement> modeles = new LinkedHashMap<>();
         if (section == null) {
             return modeles;
@@ -47,12 +50,18 @@ record Equipement(String id, String nom, ItemStack[] armure, ItemStack seconde, 
             if (s == null) {
                 continue;
             }
-            String ou = "config.yml, equipements." + id;
-            if (!idValide(id)) {
-                log.warning(ou + " : ce nom ne marche pas dans /duel, équipement laissé de côté. Lettres minuscules sans accent, chiffres, « - » "
-                    + "et « _ », sans espace ; « " + Defis.MIEN + " » est réservé.");
+            // « epee.fer: » se lit comme une section « fer » dans « epee » : une section dans un modèle est un nom écrit avec un point
+            List<String> avecPoint = s.getKeys(true).stream()
+                .filter(cle -> s.isConfigurationSection(cle) && aDesValeurs(s.getConfigurationSection(cle))).map(cle -> id + "." + cle).toList();
+            avecPoint.forEach(nom -> refuser(nom, log, refuses));
+            if (!avecPoint.isEmpty() && !aDesValeurs(s)) {
                 continue;
             }
+            if (!idValide(id)) {
+                refuser(id, log, refuses);
+                continue;
+            }
+            String ou = "config.yml, equipements." + id;
             ItemStack[] armure = new ItemStack[ARMURE.length];
             for (int i = 0; i < ARMURE.length; i++) {
                 armure[i] = marquer(objet(s.getString(ARMURE[i]), log, ou + "." + ARMURE[i]), mention, marque);
@@ -68,6 +77,17 @@ record Equipement(String id, String nom, ItemStack[] armure, ItemStack seconde, 
             modeles.put(id, new Equipement(id, s.getString("nom", id), armure, seconde, List.copyOf(objets)));
         }
         return modeles;
+    }
+
+    /** Vrai si la section contient autre chose que des sections. */
+    private static boolean aDesValeurs(ConfigurationSection s) {
+        return s.getKeys(false).stream().anyMatch(cle -> !s.isConfigurationSection(cle));
+    }
+
+    private static void refuser(String nom, Logger log, List<String> refuses) {
+        refuses.add(nom);
+        log.warning("config.yml, equipements." + nom + " : ce nom ne marche pas dans /duel, équipement laissé de côté. Lettres minuscules sans accent, "
+            + "chiffres, « - » et « _ », ni espace ni point ; « " + Defis.MIEN + " » est réservé.");
     }
 
     static boolean idValide(String id) {
