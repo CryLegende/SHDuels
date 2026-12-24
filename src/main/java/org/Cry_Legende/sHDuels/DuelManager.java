@@ -205,6 +205,8 @@ public class DuelManager implements Listener {
         // Ni monture, ni joueur sur la tête : la téléportation serait refusée
         player.leaveVehicle();
         player.eject();
+        // Un menu ouvert suivrait le joueur dans l'arène : le jeu ne ferme pas ceux des plugins
+        player.closeInventory();
         player.closeDialog();
         retirerEffets(player, prete);
         player.setFoodLevel(20);
