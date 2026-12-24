@@ -90,6 +90,11 @@ L'annonce d'une victoire dit aussi combien de cœurs il restait au gagnant ; cel
 Du compte à rebours à leur retour, les deux joueurs portent la métadonnée `shduels.active` : `player.hasMetadata("shduels.active")` dit
 qu'un joueur est en duel, sans dépendance. Elle est retirée dans tous les cas : fin, forfait, départ, arrêt ou rechargement du plugin.
 
+## Un défi reçu
+
+Le défi arrive dans le chat, avec ses boutons. `duel-invitation-commands` (`config.yml`) lance en plus des commandes de la console,
+pour ouvrir une fenêtre par exemple : `{cible}` celui qui reçoit, `{player}` celui qui défie, `{equipement}` l'équipement du duel.
+
 ## Refus
 
 Un défi, son acceptation et le départ d'un duel qui attendait sont refusés si l'un des deux joueurs est mort, si un placeholder de

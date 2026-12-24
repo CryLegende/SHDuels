@@ -127,6 +127,11 @@ final class Defis implements Listener {
         cible.sendMessage(defiRecu(joueur, cible, equipement));
         // Appel : seul le joueur invité l'entend
         jouer(cible, "invite-sound", "BLOCK_NOTE_BLOCK_PLING 0.6 1.5", 0.6f, 1.5f);
+        // le dernier mot est {equipement} : il peut avoir des espaces
+        for (String commande : plugin.getConfig().getStringList("duel-invitation-commands")) {
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), commande.replace("{cible}", cible.getName()).replace("{player}", joueur.getName())
+                .replace("{equipement}", org.bukkit.ChatColor.stripColor(org.bukkit.ChatColor.translateAlternateColorCodes('&', nomEquipement(equipement)))));
+        }
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             // remove(clé, valeur) : seule cette invitation expire, pas une plus récente du même joueur

@@ -30,6 +30,10 @@
 # Les positions arena.pos1 et arena.pos2 sont écrites par /shduels pos1 et pos2 : ne pas les éditer à la main.
 
 duel-invitation-expiry: 30 # secondes
+# Commandes lancées par la console quand un défi arrive, en plus du message à cliquer. {cible} : celui qui le reçoit ;
+# {player} : celui qui défie ; {equipement} : l'équipement du duel, à mettre en dernier. Vide : aucune.
+# Exemple, une fenêtre de SHDialogs : "shdialogs open demande-duel {cible} {player} {equipement}"
+duel-invitation-commands: []
 # Durée maximale d'un duel, en secondes.
 duel-duration-seconds: 300
 # Compte à rebours avant le début du duel, en secondes.
