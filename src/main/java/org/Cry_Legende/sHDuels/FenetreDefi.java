@@ -11,7 +11,9 @@ import io.papermc.paper.registry.data.dialog.type.DialogType;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
+import org.Cry_Legende.socle.Couleurs;
 import org.Cry_Legende.socle.DialogBlindness;
+import org.Cry_Legende.socle.ViaSupport;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -66,10 +68,8 @@ final class FenetreDefi implements Listener {
         if (!plugin.getConfig().getBoolean("dialogues.actif", true)) {
             return false;
         }
-        if (!Bukkit.getPluginManager().isPluginEnabled("ViaVersion")) {
-            return true;
-        }
-        return ViaSupport.protocole(joueur) >= plugin.getConfig().getInt("dialogues.protocole-min", 771);
+        int protocole = ViaSupport.protocol(joueur);
+        return protocole == 0 || protocole >= plugin.getConfig().getInt("dialogues.protocole-min", 771);
     }
 
     private void fenetre(Player joueur, String cible) {

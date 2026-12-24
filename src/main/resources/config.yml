@@ -31,9 +31,10 @@
 
 duel-invitation-expiry: 30 # secondes
 # Commandes lancées par la console quand un défi arrive, en plus du message à cliquer. {cible} : celui qui le reçoit ;
-# {player} : celui qui défie ; {equipement} : l'équipement du duel, à mettre en dernier. Vide : aucune.
-# Exemple, une fenêtre de SHDialogs : "shdialogs open demande-duel {cible} {player} {equipement}"
-duel-invitation-commands: []
+# {player} : celui qui défie ; {equipement} : l'équipement du duel, à mettre en dernier. Une commande par ligne ; rien : aucune.
+# Exemple, une fenêtre de SHDialogs :
+#   - "shdialogs open demande-duel {cible} {player} {equipement}"
+duel-invitation-commands:
 # Durée maximale d'un duel, en secondes.
 duel-duration-seconds: 300
 # Compte à rebours avant le début du duel, en secondes.
@@ -49,7 +50,7 @@ allowed-commands:
 - /tell
 - /r
 # Positions de départ des duellistes, écrites par /shduels pos1 et /shduels pos2.
-arena: {}
+arena:
 # Défi, acceptation et départ d'un duel qui attendait refusés quand un des DEUX joueurs a un placeholder (PlaceholderAPI) qui vaut
 # l'une de ces valeurs, ou une métadonnée posée par un autre plugin (metadonnee : « shparkour.active » pendant un parcours).
 # message : clé de messages.yml, envoyée aux deux joueurs ({player} = le joueur concerné). Un joueur mort est toujours

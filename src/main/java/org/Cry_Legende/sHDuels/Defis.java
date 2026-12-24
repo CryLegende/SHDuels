@@ -3,7 +3,9 @@ package org.Cry_Legende.sHDuels;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.serializer.json.JSONComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.Cry_Legende.sHDuels.FileDuels.Rencontre;
+import org.Cry_Legende.socle.Couleurs;
 import org.Cry_Legende.socle.DialogBlindness;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -131,7 +133,7 @@ final class Defis implements Listener {
         // le dernier mot est {equipement} : il peut avoir des espaces
         List<String> commandes = plugin.getConfig().getStringList("duel-invitation-commands");
         if (!commandes.isEmpty()) {
-            String nom = org.bukkit.ChatColor.stripColor(org.bukkit.ChatColor.translateAlternateColorCodes('&', nomEquipement(equipement)));
+            String nom = PlainTextComponentSerializer.plainText().serialize(Couleurs.composant(nomEquipement(equipement)));
             Bukkit.getScheduler().runTask(plugin, () -> commandes.forEach(commande -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
                 commande.replace("{cible}", cible.getName()).replace("{player}", joueur.getName()).replace("{equipement}", nom))));
         }

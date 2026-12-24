@@ -13,11 +13,15 @@ import java.util.UUID;
 public class PlayerJoinListener implements Listener {
 
     private final SHDuels plugin;
+    private final DuelManager duels;
     private final Vestiaire vestiaire;
+    private final Positions positions;
 
-    PlayerJoinListener(SHDuels plugin, Vestiaire vestiaire) {
+    PlayerJoinListener(SHDuels plugin, DuelManager duels, Vestiaire vestiaire, Positions positions) {
         this.plugin = plugin;
+        this.duels = duels;
         this.vestiaire = vestiaire;
+        this.positions = positions;
     }
 
     @EventHandler
@@ -29,7 +33,7 @@ public class PlayerJoinListener implements Listener {
         boolean interrupted = vestiaire.verifier(player);
 
         // Position d'avant-duel gardée dans temp_data.yml (rien si le joueur n'a pas quitté en plein duel)
-        DuelManager.PlayerData avant = plugin.saved(playerUUID);
+        DuelManager.PlayerData avant = positions.de(playerUUID);
         if (avant == null && !interrupted) {
             return;
         }
@@ -55,8 +59,7 @@ public class PlayerJoinListener implements Listener {
             player.setInvulnerable(false); // S'assurer qu'il n'est pas invulnérable
 
             plugin.getLogger().info(player.getName() + (avant != null ? " restauré à sa position d'avant-duel." : " remis en état après son duel."));
-            // Supprimer les données du joueur de temp_data.yml après restauration
-            plugin.forgetLocation(playerUUID);
+            positions.oublier(playerUUID);
         }, 20L); // Délai de 1 seconde (20 ticks)
     }
 }

@@ -44,7 +44,8 @@ final class AdminCommand implements CommandExecutor, TabCompleter {
     }
 
     private String text(String key) {
-        return plugin.getMessages().getString(key, key);
+        String text = plugin.texte(key);
+        return text.isEmpty() ? key : text;
     }
 
     @Override
@@ -88,15 +89,17 @@ final class AdminCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(text("command-player-only"));
             return;
         }
-        plugin.getConfig().set(path, player.getLocation());
-        plugin.saveConfig();
-        player.sendMessage(text(messageKey));
+        answer(player, plugin.poserPosition(path, player.getLocation()), messageKey);
     }
 
     private void reload(CommandSender sender) {
-        String error = plugin.reloadAll();
+        answer(sender, plugin.reloadAll(), "reload-ok");
+    }
+
+    /** Le message de réussite, ou le fichier en cause (« fichier : erreur ») et ce qui ne va pas. */
+    private void answer(CommandSender sender, String error, String successKey) {
         if (error == null) {
-            sender.sendMessage(text("reload-ok"));
+            sender.sendMessage(text(successKey));
         } else {
             String[] parts = error.split(" : ", 2);
             sender.sendMessage(text("reload-erreur").replace("{fichier}", parts[0]).replace("{erreur}", parts.length > 1 ? parts[1] : ""));

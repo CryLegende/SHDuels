@@ -112,7 +112,9 @@ Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'
 plugins/SHDuels/
 ├── <a href="src/main/resources/config.yml">config.yml</a>
 ├── <a href="src/main/resources/messages.yml">messages.yml</a>
-└── scores.yml <i>(victoires entre deux joueurs, écrit par le plugin)</i>
+├── scores.yml <i>(victoires entre deux joueurs, écrit par le plugin)</i>
+├── temp_data.yml <i>(places et potions d'avant le duel en cours, écrit par le plugin)</i>
+└── prets/ <i>(inventaires mis de côté pendant un duel à équipement prêté)</i>
 </pre>
 
 ## Compilation

@@ -21,6 +21,7 @@ import org.bukkit.scheduler.BukkitTask;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import net.kyori.adventure.util.Ticks;
+import org.Cry_Legende.socle.Couleurs;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -43,6 +44,9 @@ public class DuelManager implements Listener {
 
     private final SHDuels plugin;
     private final Vestiaire vestiaire;
+    private final Positions positions;
+    /** Modificateur qui empêche de sauter pendant le compte à rebours et la fin du duel. */
+    private final NamespacedKey sautBloque;
     // Les événements (dégâts, commandes, départs) arrivent de plusieurs fils et les tâches sur le fil principal :
     // l'état du duel est volatile et ses changements (début, fin) se décident sous ce verrou.
     private final Object verrou = new Object();
@@ -55,9 +59,11 @@ public class DuelManager implements Listener {
     private volatile BukkitTask duelTimeoutTask; // Tâche pour la durée maximale du duel
     private volatile BukkitTask actionbarTask; // Tâche pour l'actionbar
 
-    DuelManager(SHDuels plugin, Vestiaire vestiaire) {
+    DuelManager(SHDuels plugin, Vestiaire vestiaire, Positions positions) {
         this.plugin = plugin;
         this.vestiaire = vestiaire;
+        this.positions = positions;
+        this.sautBloque = new NamespacedKey(plugin, "saut_bloque");
     }
 
     /** Vrai quand aucun duel n'est en préparation, en cours ou en fin. */
@@ -82,7 +88,7 @@ public class DuelManager implements Listener {
 
     /** Les duellistes du duel en cours (vide s'il n'y en a pas). */
     public List<Player> duelists() {
-        List<Player> list = new java.util.ArrayList<>();
+        List<Player> list = new ArrayList<>();
         if (duelState != DuelState.NONE) {
             if (player1 != null) list.add(player1);
             if (player2 != null) list.add(player2);
@@ -91,9 +97,8 @@ public class DuelManager implements Listener {
     }
 
     private void refuseDuelEnCours(Player p1, Player p2) {
-        String alreadyInProgressMsg = plugin.getMessages().getString("duel-already-in-progress");
-        if (p1 != null && p1.isOnline()) p1.sendMessage(alreadyInProgressMsg);
-        if (p2 != null && p2.isOnline()) p2.sendMessage(alreadyInProgressMsg);
+        dire(p1, "duel-already-in-progress");
+        dire(p2, "duel-already-in-progress");
     }
 
     /** @param choix {@link Defis#MIEN} ou un modèle de la section « equipements » de config.yml */
@@ -126,16 +131,14 @@ public class DuelManager implements Listener {
 
         if (arenaPos1 == null || arenaPos1.getWorld() == null) {
             plugin.getLogger().severe("Position 1 de l'arène non configurée ou son monde n'est pas chargé. Impossible de démarrer le duel.");
-            String errorMsg = plugin.getMessages().getString("error.arena-pos1-invalid");
-            if (p1 != null && p1.isOnline()) p1.sendMessage(errorMsg);
-            if (p2 != null && p2.isOnline()) p2.sendMessage(errorMsg);
+            dire(p1, "error.arena-pos1-invalid");
+            dire(p2, "error.arena-pos1-invalid");
             return;
         }
         if (arenaPos2 == null || arenaPos2.getWorld() == null) {
             plugin.getLogger().severe("Position 2 de l'arène non configurée ou son monde n'est pas chargé. Impossible de démarrer le duel.");
-            String errorMsg = plugin.getMessages().getString("error.arena-pos2-invalid");
-            if (p1 != null && p1.isOnline()) p1.sendMessage(errorMsg);
-            if (p2 != null && p2.isOnline()) p2.sendMessage(errorMsg);
+            dire(p1, "error.arena-pos2-invalid");
+            dire(p2, "error.arena-pos2-invalid");
             return;
         }
 
@@ -154,12 +157,11 @@ public class DuelManager implements Listener {
 
         savePlayerData(p1);
         savePlayerData(p2);
-        plugin.saveTempData();
 
         if (prete != null && !vestiaire.preter(prete, List.of(p1, p2))) {
             // Rien n'a été vidé : l'arène est rendue tout de suite
-            clearTempPlayerData(p1.getUniqueId());
-            clearTempPlayerData(p2.getUniqueId());
+            positions.oublier(p1.getUniqueId());
+            positions.oublier(p2.getUniqueId());
             synchronized (verrou) {
                 playerDataMap.clear();
                 player1 = null;
@@ -262,12 +264,7 @@ public class DuelManager implements Listener {
         if (player == null || !player.isOnline()) return;
         PlayerData data = PlayerData.de(player);
         playerDataMap.put(player.getUniqueId(), data);
-        plugin.remember(player.getUniqueId(), data); // écrit sur disque par l'appelant, une fois pour les deux joueurs
-    }
-
-    private void clearTempPlayerData(UUID playerUUID) {
-        if (playerUUID == null) return;
-        plugin.forgetLocation(playerUUID);
+        positions.noter(player.getUniqueId(), data);
     }
 
     private boolean teleportToArena(Player p1, Player p2) {
@@ -312,8 +309,7 @@ public class DuelManager implements Listener {
                     return;
                 }
 
-                Component actionbarMessage = Couleurs.composant(plugin.getMessages().getString("duel-actionbar-message")
-                    .replace("{time}", String.valueOf(timeLeft)));
+                Component actionbarMessage = Couleurs.composant(plugin.texte("duel-actionbar-message").replace("{time}", String.valueOf(timeLeft)));
 
                 if (player1.isOnline())
                     player1.sendActionBar(actionbarMessage);
@@ -323,9 +319,9 @@ public class DuelManager implements Listener {
                 if (--timeLeft < 0) {
                     plugin.getLogger().info("[Duel] Temps écoulé pour le duel.");
                     if (player1.isOnline())
-                        titre(player1, plugin.getMessages().getString("time-out"), 10, 20, 10);
+                        titre(player1, plugin.texte("time-out"), 10, 20, 10);
                     if (player2.isOnline())
-                        titre(player2, plugin.getMessages().getString("time-out"), 10, 20, 10);
+                        titre(player2, plugin.texte("time-out"), 10, 20, 10);
                     this.cancel();
                     actionbarTask = null;
                     endDuel(null, null);
@@ -414,9 +410,8 @@ public class DuelManager implements Listener {
                 if (countdown == 0) {
                     duelState = DuelState.DUELING;
                     plugin.getLogger().info("[Duel] Countdown terminé. État: DUELING.");
-                    String duelStartMsg = plugin.getMessages().getString("duel-start");
-                    if (player1.isOnline()) player1.sendMessage(duelStartMsg);
-                    if (player2.isOnline()) player2.sendMessage(duelStartMsg);
+                    dire(player1, "duel-start");
+                    dire(player2, "duel-start");
 
                     setInvincibility(player1, false);
                     setInvincibility(player2, false);
@@ -438,9 +433,9 @@ public class DuelManager implements Listener {
                         if (duelState == DuelState.DUELING) {
                             plugin.getLogger().info("[Duel] Duel timeout reached (programmé).");
                             if (player1 != null && player1.isOnline())
-                                titre(player1, plugin.getMessages().getString("time-out"), 10, 20, 10);
+                                titre(player1, plugin.texte("time-out"), 10, 20, 10);
                             if (player2 != null && player2.isOnline())
-                                titre(player2, plugin.getMessages().getString("time-out"), 10, 20, 10);
+                                titre(player2, plugin.texte("time-out"), 10, 20, 10);
                             endDuel(null, null);
                         }
                     }, plugin.getConfig().getLong("duel-duration-seconds", 300) * 20L);
@@ -448,8 +443,7 @@ public class DuelManager implements Listener {
                     this.cancel();
                     return;
                 } else if (countdown <= 3) {
-                    String countdownMessageKey = "countdown." + countdown;
-                    String countdownMessage = plugin.getMessages().getString(countdownMessageKey, "&e" + countdown);
+                    String countdownMessage = plugin.texte("countdown." + countdown);
 
                     if (player1.isOnline()) titre(player1, countdownMessage, 5, 10, 5);
                     if (player2.isOnline()) titre(player2, countdownMessage, 5, 10, 5);
@@ -489,7 +483,7 @@ public class DuelManager implements Listener {
 
             if (!commandIsAllowed) {
                 event.setCancelled(true);
-                player.sendMessage(plugin.getMessages().getString("command-not-allowed-in-duel"));
+                dire(player, "command-not-allowed-in-duel");
             }
         }
     }
@@ -515,15 +509,13 @@ public class DuelManager implements Listener {
             plugin.getLogger().severe("[Duel] Impossible de déterminer le monde de l'arène (arena.pos1 non configurée ou monde non chargé) lors de PlayerChangedWorldEvent pour " + player.getName());
             if (duelState == DuelState.DUELING) {
                 Player otherPlayer = player.equals(player1) ? player2 : player1;
-                String changeWorldMsg = plugin.getMessages().getString("duel-world-change");
-                if (player1 != null && player1.isOnline()) player1.sendMessage(changeWorldMsg);
-                if (player2 != null && player2.isOnline()) player2.sendMessage(changeWorldMsg);
+                dire(player1, "duel-world-change");
+                dire(player2, "duel-world-change");
                 endDuel(otherPlayer, player);
             }
             return;
         }
 
-        String changeWorldMsg = plugin.getMessages().getString("duel-world-change");
         Player otherPlayer = player.equals(player1) ? player2 : player1;
 
         if (duelState == DuelState.PREPARATION) {
@@ -531,14 +523,14 @@ public class DuelManager implements Listener {
                 plugin.getLogger().info("[Duel] Joueur " + player.getName() + " téléporté dans le monde de l'arène (" + arenaWorld.getName() + ") pendant la PREPARATION. OK.");
             } else {
                 plugin.getLogger().warning("[Duel] Joueur " + player.getName() + " a changé vers un monde INATTENDU (" + player.getWorld().getName() + ") pendant la PREPARATION. Le monde de l'arène est " + arenaWorld.getName() + ". Annulation du duel.");
-                if (player1 != null && player1.isOnline()) player1.sendMessage(changeWorldMsg);
-                if (player2 != null && player2.isOnline()) player2.sendMessage(changeWorldMsg);
+                dire(player1, "duel-world-change");
+                dire(player2, "duel-world-change");
                 endDuel(otherPlayer, player);
             }
         } else if (duelState == DuelState.DUELING) {
             plugin.getLogger().info("[Duel] Joueur " + player.getName() + " a changé de monde (" + player.getWorld().getName() + ") pendant la phase DUELING. Annulation du duel.");
-            if (player1 != null && player1.isOnline()) player1.sendMessage(changeWorldMsg);
-            if (player2 != null && player2.isOnline()) player2.sendMessage(changeWorldMsg);
+            dire(player1, "duel-world-change");
+            dire(player2, "duel-world-change");
             endDuel(otherPlayer, player);
         }
     }
@@ -574,7 +566,7 @@ public class DuelManager implements Listener {
         cancelTasks();
 
         if (winner != null && winner != leaving && winner.isOnline()) {
-            titre(winner, plugin.getMessages().getString("you-won"), 10, 40, 10);
+            titre(winner, plugin.texte("you-won"), 10, 40, 10);
             setInvincibility(winner, true);
             setMovementAndJump(winner, 0f, false);
 
@@ -595,7 +587,7 @@ public class DuelManager implements Listener {
         }
 
         if (loser != null && loser != leaving && loser.isOnline()) {
-            titre(loser, plugin.getMessages().getString("you-lost"), 10, 40, 10);
+            titre(loser, plugin.texte("you-lost"), 10, 40, 10);
             setInvincibility(loser, true);
             setMovementAndJump(loser, 0f, false);
 
@@ -734,7 +726,7 @@ public class DuelManager implements Listener {
         UUID playerUUID = player.getUniqueId();
         PlayerData data = playerDataMap.get(playerUUID);
         if (data == null) {
-            data = plugin.saved(playerUUID);
+            data = positions.de(playerUUID);
             if (data != null) {
                 plugin.getLogger().info("[Duel] Position restaurée depuis temp_data.yml pour " + player.getName());
             }
@@ -773,9 +765,16 @@ public class DuelManager implements Listener {
         player.setFireTicks(0);
         player.setWalkSpeed(0.2f);
 
-        // Les données temporaires ne doivent plus impacter les reconnexions
-        // après une restauration effective (fin de duel, arrêt plugin, etc.).
-        clearTempPlayerData(playerUUID);
+        // Rendu : rien ne l'attend plus à sa prochaine connexion
+        positions.oublier(playerUUID);
+    }
+
+    /** Ramène un joueur où il était avant son duel ; au spawn du monde principal si ce n'est plus possible (monde retiré, île fermée). */
+    void ramener(Player player, PlayerData avant) {
+        if (avant == null || !avant.lieu().isWorldLoaded() || !player.teleport(avant.lieu())) {
+            player.teleport(Bukkit.getWorlds().getFirst().getSpawnLocation());
+            plugin.getLogger().warning("[Duel] Impossible de restaurer la position de " + player.getName() + ", téléporté au spawn du monde principal.");
+        }
     }
 
     @EventHandler
@@ -825,11 +824,11 @@ public class DuelManager implements Listener {
             Player p2Ref = player2;
 
             if (p1Ref != null && p1Ref.isConnected()) {
-                p1Ref.sendMessage(plugin.getMessages().getString("duel-interrupted"));
+                p1Ref.sendMessage(plugin.texte("duel-interrupted"));
                 renvoyer(p1Ref);
             }
             if (p2Ref != null && p2Ref.isConnected()) {
-                p2Ref.sendMessage(plugin.getMessages().getString("duel-interrupted"));
+                p2Ref.sendMessage(plugin.texte("duel-interrupted"));
                 renvoyer(p2Ref);
             }
 
@@ -844,7 +843,6 @@ public class DuelManager implements Listener {
             plugin.getLogger().info("[Duel] Duel forcé terminé et ressources nettoyées.");
         }
     }
-
 
     private enum DuelState {
         NONE,
