@@ -1,6 +1,6 @@
 package org.Cry_Legende.sHDuels;
 
-import me.clip.placeholderapi.PlaceholderAPI;
+import org.Cry_Legende.socle.Variables;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -42,6 +42,6 @@ final class Refus {
     /** Valeur du placeholder pour ce joueur ; rendu tel quel sans PlaceholderAPI. */
     static String valeur(Player joueur, String placeholder) {
         return Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")
-            ? PlaceholderAPI.setPlaceholders(joueur, placeholder) : placeholder;
+            ? Variables.remplacer(joueur, placeholder) : placeholder;
     }
 }
